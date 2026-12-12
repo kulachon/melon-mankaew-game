@@ -72,6 +72,10 @@ def row_runs(mask_1d: np.ndarray) -> list[tuple[int, int]]:
     return list(zip(np.where(edges == 1)[0].tolist(), np.where(edges == -1)[0].tolist()))
 
 
+def erode(mask: np.ndarray, r: int = 2) -> np.ndarray:
+    return ~dilate(~mask, r)
+
+
 def flood_fill_mask(passable: np.ndarray, seeds: list[tuple[int, int]]) -> np.ndarray:
     h, w = passable.shape
     visited = np.zeros((h, w), dtype=bool)
@@ -185,6 +189,12 @@ def process_melon_outfit(raw_path: Path, out_path: Path) -> Image.Image:
         if any(rn[0] <= 432 <= rn[1] and (rn[1] - rn[0]) > 140 for rn in runs):
             hem_y = y
     arr[hem_y + 2 :, :, 3] = 0
+    # Morphological whisker-trim in sleeve-exit zone (y in [470, 560], outer sleeves)
+    thick_outfit = dilate(erode(arr[:, :, 3] > 40, 3), 4)
+    whisker_zone = np.zeros((h, w), dtype=bool)
+    whisker_zone[470:560, :322] = True
+    whisker_zone[470:560, 542:] = True
+    arr[whisker_zone & (~thick_outfit), 3] = 0
     keep_largest_torso_cc(arr)
 
     out_im = Image.fromarray(arr, mode="RGBA")

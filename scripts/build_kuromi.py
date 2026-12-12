@@ -219,26 +219,10 @@ def erode(mask: np.ndarray, r: int = 2) -> np.ndarray:
     return ~dilate(~mask, r)
 
 
-def compute_melon_sleeve_safe(target_size: tuple[int, int]) -> np.ndarray:
+def compute_thick_black_sleeve(arr: np.ndarray) -> np.ndarray:
     """
-    Intersection of opaque foreground across all 3 Melon raw dresses above y=515,
-    eroded by 2px so extrapolated upper-arm pixels never peek outside any sleeve at 0 deg.
-    """
-    w, h = target_size
-    common = np.ones((h, w), dtype=bool)
-    for name in ("body_base", "outfit_princess", "outfit_sailor"):
-        rgb = load_rgb(RAW_DIR / f"{name}.jpg", target_size=target_size)
-        rgba = np.asarray(chroma_key_rgba(rgb, key_interior_holes=False))
-        common &= rgba[:, :, 3] > 200
-    safe = np.zeros((h, w), dtype=bool)
-    safe[:515, :] = erode(common[:515, :], 2)
-    return safe
-
-
-def extract_kuromi_arm(arr: np.ndarray, is_left: bool, sleeve_safe: np.ndarray) -> tuple[Image.Image, np.ndarray, tuple[int, int]]:
-    """
-    Separate arm emerging from underneath the black short sleeve, heal cuff-shadow
-    scratches, and extrapolate the upper arm along its true diagonal axis inside the sleeve.
+    Detect the solid black t-shirt sleeve (y < 515) via morphological opening (erode r=3),
+    so 2-3px thin bare-arm ink outlines are NEVER misclassified as sleeve fabric.
     """
     h, w, _ = arr.shape
     a = arr[:, :, 3]
@@ -246,13 +230,26 @@ def extract_kuromi_arm(arr: np.ndarray, is_left: bool, sleeve_safe: np.ndarray) 
     g = arr[:, :, 1].astype(np.float32)
     b = arr[:, :, 2].astype(np.float32)
     lum = 0.299 * r + 0.587 * g + 0.114 * b
+    dark_top = np.zeros((h, w), dtype=bool)
+    dark_top[:515, :] = (a[:515, :] > 60) & (lum[:515, :] < 105)
+    return dilate(erode(dark_top, 3), 3)
 
-    # Warm fair-peach skin (excludes black t-shirt lum < 95 and lavender skirt b > g + 15)
+
+def extract_kuromi_arm(arr: np.ndarray, is_left: bool, thick_black_sleeve: np.ndarray) -> tuple[Image.Image, np.ndarray, tuple[int, int]]:
+    """
+    Separate arm emerging from underneath thick_black_sleeve, keeping its real crisp
+    dark-brown outlines intact and smoothly extending the upper arm inside the sleeve.
+    """
+    h, w, _ = arr.shape
+    a = arr[:, :, 3]
+    r = arr[:, :, 0].astype(np.float32)
+    g = arr[:, :, 1].astype(np.float32)
+    b = arr[:, :, 2].astype(np.float32)
+
     is_skin = (a > 60) & (r > 165) & (g > 115) & ((r - b) > 22) & (r > g) & ((g - b) >= 10)
-    is_black_sleeve = (a > 60) & (lum < 95)
 
     mask = np.zeros((h, w), dtype=bool)
-    for y in range(482, 690):
+    for y in range(478, 690):
         runs = row_runs(a[y] > 12)
         dress_run = next((rn for rn in runs if rn[0] <= 432 <= rn[1]), None)
         if dress_run is None:
@@ -260,26 +257,26 @@ def extract_kuromi_arm(arr: np.ndarray, is_left: bool, sleeve_safe: np.ndarray) 
         sd, ed = dress_run
         if is_left:
             if any(rn[1] < sd - 2 and rn[0] < 310 for rn in runs):
-                mask[y, 130 : sd - 1] = a[y, 130 : sd - 1] > 12
+                mask[y, 130 : sd - 1] = (a[y, 130 : sd - 1] > 12) & (~thick_black_sleeve[y, 130 : sd - 1])
             else:
                 sxs = np.where(is_skin[y, 240:320])[0] + 240
                 if len(sxs):
-                    x0, x1 = max(235, int(sxs.min()) - 3), min(325, int(sxs.max()) + 3)
-                    mask[y, x0:x1] = (a[y, x0:x1] > 12) & (~is_black_sleeve[y, x0:x1])
+                    x0, x1 = max(235, int(sxs.min()) - 4), min(325, int(sxs.max()) + 4)
+                    mask[y, x0:x1] = (a[y, x0:x1] > 12) & (~thick_black_sleeve[y, x0:x1])
         else:
             if any(rn[0] > ed + 2 and rn[1] > 554 for rn in runs):
-                mask[y, ed + 1 : 735] = a[y, ed + 1 : 735] > 12
+                mask[y, ed + 1 : 735] = (a[y, ed + 1 : 735] > 12) & (~thick_black_sleeve[y, ed + 1 : 735])
             else:
                 sxs = np.where(is_skin[y, 544:625])[0] + 544
                 if len(sxs):
-                    x0, x1 = max(540, int(sxs.min()) - 3), min(630, int(sxs.max()) + 3)
-                    mask[y, x0:x1] = (a[y, x0:x1] > 12) & (~is_black_sleeve[y, x0:x1])
+                    x0, x1 = max(540, int(sxs.min()) - 4), min(630, int(sxs.max()) + 4)
+                    mask[y, x0:x1] = (a[y, x0:x1] > 12) & (~thick_black_sleeve[y, x0:x1])
 
     mask = largest_cc(mask)
 
-    # Fit linear upper-arm axis over clean unobscured rows below cuff shadow (y in [516, 560])
+    # Fit linear upper-arm edges ONLY over the straight cuff-adjacent band y in [506, 526]
     fit_ys, fit_xmin, fit_xmax = [], [], []
-    for y in range(516, 561):
+    for y in range(506, 527):
         xs = np.where(mask[y] & (a[y] > 120))[0]
         if len(xs) >= 12:
             fit_ys.append(float(y))
@@ -288,37 +285,58 @@ def extract_kuromi_arm(arr: np.ndarray, is_left: bool, sleeve_safe: np.ndarray) 
     m_min, c_min = np.polyfit(fit_ys, fit_xmin, 1)
     m_max, c_max = np.polyfit(fit_ys, fit_xmax, 1)
 
+    # Ensure extrapolated outer edge at y=476 stays tucked inside all 3 sleeves at 0 deg
+    if is_left:
+        x_out_476 = m_min * 476.0 + c_min
+        if x_out_476 < 273.0:
+            x_anchor = m_min * 506.0 + c_min
+            m_min = (273.0 - x_anchor) / (476.0 - 506.0)
+            c_min = x_anchor - m_min * 506.0
+    else:
+        x_out_476 = m_max * 476.0 + c_max
+        if x_out_476 > 591.0:
+            x_anchor = m_max * 506.0 + c_max
+            m_max = (591.0 - x_anchor) / (476.0 - 506.0)
+            c_max = x_anchor - m_max * 506.0
+
     def arm_bounds(y: float) -> tuple[float, float]:
         xl = m_min * y + c_min
         xr = m_max * y + c_max
         return 0.5 * (xl + xr), max(8.0, 0.5 * (xr - xl))
 
-    # Sample clean 1D cross-sectional RGBA profile (u in [-1.08, 1.08]) over y in [522, 542]
+    # Sample clean 1D cross-sectional RGBA profile (u in [-1.06, 1.06]) over y in [510, 522]
     n_bins = 128
-    u_grid = np.linspace(-1.08, 1.08, n_bins)
+    u_grid = np.linspace(-1.06, 1.06, n_bins)
     prof_sum = np.zeros((n_bins, 4), dtype=np.float64)
     prof_cnt = 0
     arr_f = arr.astype(np.float32)
-    for y in range(522, 543):
+    for y in range(510, 523):
         cx_y, hw_y = arm_bounds(float(y))
-        xs_sample = cx_y + u_grid * (hw_y + 1.5)
+        xs_sample = cx_y + u_grid * (hw_y + 1.0)
         x0 = np.clip(np.floor(xs_sample).astype(int), 0, w - 2)
         fx = np.clip(xs_sample - x0, 0.0, 1.0)[:, None]
-        row_rgba = arr_f[y, x0] * (1.0 - fx) + arr_f[y, x0 + 1] * fx
-        prof_sum += row_rgba
+        prof_sum += arr_f[y, x0] * (1.0 - fx) + arr_f[y, x0 + 1] * fx
         prof_cnt += 1
     profile = (prof_sum / max(prof_cnt, 1)).astype(np.float32)
 
+    # Start with 100% pure untouched real arm pixels
     arm_arr = np.zeros_like(arr_f)
     arm_arr[mask] = arr_f[mask]
 
-    safe_feather = np.where(sleeve_safe, 1.0, np.where(dilate(sleeve_safe, 1), 0.5, 0.0)).astype(np.float32)
+    # Build smooth 6px seam-feather weight only right next to thick_black_sleeve
+    seam_w = np.zeros((h, w), dtype=np.float32)
+    prev_ring = thick_black_sleeve.copy()
+    for ring in range(1, 7):
+        cur_ring = dilate(thick_black_sleeve, ring)
+        band = cur_ring & (~prev_ring)
+        seam_w[band] = max(0.0, 1.0 - (ring - 0.5) / 6.0)
+        prev_ring = cur_ring
 
-    # Reconstruct/heal rows y in [452, 522] along the true upper-arm diagonal
-    for y in range(452, 523):
+    # Reconstruct upper arm y in [454, 514] ONLY above cuff or inside 6px seam band
+    for y in range(454, 515):
         cx_y, hw_y = arm_bounds(float(y))
         if y < 466:
-            taper = np.sqrt(max(0.0, 1.0 - ((466.0 - y) / 14.0) ** 2))
+            taper = np.sqrt(max(0.0, 1.0 - ((466.0 - y) / 12.0) ** 2))
             hw_y = max(4.0, hw_y * taper)
 
         x_start = max(0, int(np.floor(cx_y - hw_y - 3)))
@@ -327,34 +345,27 @@ def extract_kuromi_arm(arr: np.ndarray, is_left: bool, sleeve_safe: np.ndarray) 
             continue
 
         xs = np.arange(x_start, x_end, dtype=np.float32)
-        u_vals = (xs - cx_y) / max(hw_y + 1.5, 1.0)
-        in_range = (u_vals >= -1.08) & (u_vals <= 1.08)
-        idx_f = np.clip((u_vals + 1.08) / 2.16 * (n_bins - 1), 0.0, n_bins - 1.001)
+        u_vals = (xs - cx_y) / max(hw_y + 1.0, 1.0)
+        in_range = (u_vals >= -1.06) & (u_vals <= 1.06)
+        idx_f = np.clip((u_vals + 1.06) / 2.12 * (n_bins - 1), 0.0, n_bins - 1.001)
         i0 = np.floor(idx_f).astype(int)
         fi = (idx_f - i0)[:, None]
         recon = profile[i0] * (1.0 - fi) + profile[i0 + 1] * fi
         recon[~in_range] = 0.0
 
-        # Gentle upper-sleeve shadow (up to ~10% darker inside sleeve)
-        shade = 1.0 - 0.10 * float(np.clip((488.0 - y) / 36.0, 0.0, 1.0))
+        # Subtle up-to-8% upper-sleeve shading inside the sleeve (y < 486)
+        shade = 1.0 - 0.08 * float(np.clip((486.0 - y) / 32.0, 0.0, 1.0))
         recon[:, :3] *= shade
 
-        if y >= 506:
-            # Smooth blend from real arm at y=522 to healed cross-section at y=506
-            t = (522.0 - y) / 16.0
-            real = arm_arr[y, x_start:x_end]
-            ra = real[:, 3:4] / 255.0
-            ca = recon[:, 3:4] / 255.0
-            a_mix = ra * (1.0 - t) + ca * t
-            rgb_mix = real[:, :3] * ra * (1.0 - t) + recon[:, :3] * ca * t
-            arm_arr[y, x_start:x_end, :3] = np.where(a_mix > 0.01, rgb_mix / np.maximum(a_mix, 0.01), 0.0)
-            arm_arr[y, x_start:x_end, 3:4] = a_mix * 255.0
-        else:
-            if y < 498:
-                # Clip extrapolated upper shoulder cleanly to sleeve_safe where not real visible arm
-                clip_w = np.where(mask[y, x_start:x_end], 1.0, safe_feather[y, x_start:x_end])[:, None]
-                recon[:, 3:4] *= clip_w
-            arm_arr[y, x_start:x_end] = recon
+        is_real = mask[y, x_start:x_end]
+        tw = np.where(is_real, seam_w[y, x_start:x_end], 1.0)[:, None]
+        real = arm_arr[y, x_start:x_end]
+        ra = real[:, 3:4] / 255.0
+        ca = recon[:, 3:4] / 255.0
+        a_mix = ra * (1.0 - tw) + ca * tw
+        rgb_mix = real[:, :3] * ra * (1.0 - tw) + recon[:, :3] * ca * tw
+        arm_arr[y, x_start:x_end, :3] = np.where(a_mix > 0.01, rgb_mix / np.maximum(a_mix, 0.01), 0.0)
+        arm_arr[y, x_start:x_end, 3:4] = a_mix * 255.0
 
     pivot_y = 484
     cx_piv, _ = arm_bounds(float(pivot_y))
@@ -416,10 +427,10 @@ def main() -> None:
     mouth_rect = save_diff_sprite(open_rgb, base_rgb, zone(0.35, 0.74, 0.65, 0.90), PARTS_DIR / "mouth_smile.png", diff_low=14.0, diff_high=40.0)
 
     # Separate arms & legs from body_base
-    sleeve_safe = compute_melon_sleeve_safe(target_size)
     body_arr = np.asarray(extracted["body_base"]).copy()
-    arm_l_im, arm_l_mask, pivot_l = extract_kuromi_arm(body_arr, is_left=True, sleeve_safe=sleeve_safe)
-    arm_r_im, arm_r_mask, pivot_r = extract_kuromi_arm(body_arr, is_left=False, sleeve_safe=sleeve_safe)
+    thick_black_sleeve = compute_thick_black_sleeve(body_arr)
+    arm_l_im, arm_l_mask, pivot_l = extract_kuromi_arm(body_arr, is_left=True, thick_black_sleeve=thick_black_sleeve)
+    arm_r_im, arm_r_mask, pivot_r = extract_kuromi_arm(body_arr, is_left=False, thick_black_sleeve=thick_black_sleeve)
     if abs((w - pivot_l[0]) - pivot_r[0]) <= 2:
         sym_x = int(round((pivot_l[0] + (w - pivot_r[0])) * 0.5))
         pivot_l = (sym_x, pivot_l[1])
@@ -441,16 +452,16 @@ def main() -> None:
     leg_l_im.save(PARTS_DIR / "leg_l.png")
     leg_r_im.save(PARTS_DIR / "leg_r.png")
 
-    # Erase arms + lower legs from torso/dress while keeping black sleeve cuffs razor-sharp
+    # Erase arms + lower legs from torso/dress while keeping ONLY thick_black_sleeve intact
     torso_arr = body_arr.copy()
-    lum = 0.299 * r_f + 0.587 * g_f + 0.114 * b_f
-    black_sleeve_core = np.zeros((h, w), dtype=bool)
-    black_sleeve_core[:515, :] = (a_f[:515, :] > 60) & (lum[:515, :] < 105)
-    black_sleeve_protected = black_sleeve_core | (dilate(black_sleeve_core, 1) & (lum < 140))
-    is_warm_skin = (a_f > 40) & (r_f > 165) & (g_f > 115) & (r_f > g_f) & ((r_f - b_f) > 22) & ((g_f - b_f) >= 10)
-    erase_arms = ((arm_l_mask | arm_r_mask | dilate(arm_l_mask | arm_r_mask, 2)) & (~black_sleeve_protected))
-    erase_arms[:515, :] = (is_warm_skin[:515, :] & (arm_l_mask[:515, :] | arm_r_mask[:515, :] | dilate(arm_l_mask[:515, :] | arm_r_mask[:515, :], 2))) | (erase_arms[:515, :] & ~black_sleeve_protected[:515, :])
+    erase_arms = (arm_l_mask | arm_r_mask | dilate(arm_l_mask | arm_r_mask, 3)) & (~thick_black_sleeve)
     torso_arr[erase_arms, 3] = 0
+    # Morphological whisker-trim in sleeve-exit zone (y in [470, 560], outer sleeves)
+    thick_torso = dilate(erode(torso_arr[:, :, 3] > 40, 3), 4)
+    whisker_zone = np.zeros((h, w), dtype=bool)
+    whisker_zone[470:560, :322] = True
+    whisker_zone[470:560, 542:] = True
+    torso_arr[whisker_zone & (~thick_torso), 3] = 0
     for x in range(320, 430):
         torso_arr[hem_y[x] + 1 :, x, 3] = 0
     for x in range(434, 545):

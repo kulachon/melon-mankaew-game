@@ -204,11 +204,11 @@ def extract_clean_arm_l(arr: np.ndarray) -> tuple[Image.Image, np.ndarray, tuple
         s_valid = sailor_sh[:, :, 3] > 10
         sailor_sh[s_valid, :3] = np.clip(sailor_sh[s_valid, :3] + delta, 0.0, 255.0)
 
-    # Smooth vertical cross-fade across y in [510, 536]
+    # Smooth vertical cross-fade across y in [492, 514]
     combined = arm_arr.copy()
-    combined[:510] = sailor_sh[:510]
-    for y in range(510, 536):
-        t = (y - 510) / 26.0
+    combined[:492] = sailor_sh[:492]
+    for y in range(492, 514):
+        t = (y - 492) / 22.0
         sa_a = sailor_sh[y, :, 3:4] / 255.0
         fa_a = arm_arr[y, :, 3:4] / 255.0
         a_mix = sa_a * (1.0 - t) + fa_a * t
@@ -221,16 +221,16 @@ def extract_clean_arm_l(arr: np.ndarray) -> tuple[Image.Image, np.ndarray, tuple
     combined[~clean_cc] = 0.0
     arm_im = Image.fromarray(np.clip(np.round(combined), 0, 255).astype(np.uint8), mode="RGBA")
 
-    # Sample mid-upper arm warm peach skin for inner shoulder-socket backing (tucked inward behind bodice)
+    # Sample mid-upper arm warm peach skin for inner shoulder-socket backing (strictly ABOVE armpit y=476)
     sample_patch = combined[495:525, 295:340]
     skin_px = sample_patch[sample_patch[:, :, 3] > 200][:, :3]
     cap_rgb = np.median(skin_px, axis=0).astype(np.uint8) if len(skin_px) else np.array([245, 195, 145], dtype=np.uint8)
 
     cap = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(cap)
-    # Tucked strictly inward behind bodice armhole (x in [320, 358], y in [426, 502])
+    # Tucked tightly behind bodice armhole, strictly above armpit crease y=478
     draw.ellipse(
-        (320, 426, 358, 502),
+        (326, 428, 352, 476),
         fill=(int(cap_rgb[0]), int(cap_rgb[1]), int(cap_rgb[2]), 255),
     )
     arm_im = Image.alpha_composite(cap, arm_im)
@@ -383,36 +383,32 @@ def main() -> None:
     leg_l_im.save(PARTS_DIR / "leg_l.png")
     leg_r_im.save(PARTS_DIR / "leg_r.png")
 
-    # 1) Unconditionally erase extracted arm masks (bracelet, hands, arms)
+    # Connected-component warm-skin flood fill on original arr so upper-arm skin under ruffle is cleanly erased
     torso_arr = arr.copy()
-    torso_arr[arm_l_mask | arm_r_mask, 3] = 0
-
-    # 2) Erase any remaining 2px outer AA fringe or right-arm skin sliver while protecting dress/bow/sleeves
     r_f = torso_arr[:, :, 0].astype(np.float32)
     g_f = torso_arr[:, :, 1].astype(np.float32)
     b_f = torso_arr[:, :, 2].astype(np.float32)
     a_f = torso_arr[:, :, 3]
-    is_pink_bow = (a_f > 50) & (r_f > 135) & (g_f < 145) & (b_f > 85) & ((g_f - b_f) < 16)
-    dress_protected = np.zeros((h, w), dtype=bool)
-    dress_protected[:476, :] = a_f[:476, :] > 60
-    dress_protected[476:635, 340:566] = (a_f[476:635, 340:566] > 60) & (
-        ((b_f[476:635, 340:566] > 165) & (r_f[476:635, 340:566] > 180))
-        | is_pink_bow[476:635, 340:566]
-        | ((g_f[476:635, 340:566] > r_f[476:635, 340:566] - 8) & (b_f[476:635, 340:566] > 55))
-    )
-    dress_protected[635:, 265:592] = (a_f[635:, 265:592] > 60) & (
-        ((b_f[635:, 265:592] > 165) & (r_f[635:, 265:592] > 180))
-        | is_pink_bow[635:, 265:592]
-        | ((g_f[635:, 265:592] > r_f[635:, 265:592] - 8) & (b_f[635:, 265:592] > 55))
-    )
+    lum_f = 0.299 * r_f + 0.587 * g_f + 0.114 * b_f
 
-    right_skin_sliver = (a_f > 30) & (r_f > 145) & (g_f > 85) & ((r_f - b_f) > 25) & (~dress_protected)
-    right_skin_sliver[:454, :] = False
-    right_skin_sliver[720:, :] = False
-    right_skin_sliver[:, :522] = False
+    is_skin = (a_f > 40) & (r_f > 140) & (g_f > 80) & (r_f > g_f) & ((r_f - b_f) > 24) & ((g_f - b_f) >= 12)
+    is_pink_bow = (a_f > 40) & (r_f > 135) & (g_f < 145) & (b_f > 85) & ((g_f - b_f) < 16)
+    is_green_leaf = (a_f > 40) & (g_f > r_f - 8) & (b_f > 45)
+    is_fabric = ((a_f > 40) & (~is_skin) & (lum_f >= 120)) | is_pink_bow | is_green_leaf
+    fabric_protected = is_fabric | dilate(is_fabric, 1)
 
-    erase_mask = dilate(arm_l_mask | arm_r_mask | right_skin_sliver, 2) & (~dress_protected)
+    yy, xx = np.mgrid[0:h, 0:w]
+    roi = (yy >= 430) & (yy < 860) & (~((yy < 460) & (xx > 365) & (xx < 499)))
+    seed_l = (yy >= 530) & (yy <= 590) & (xx < 340) & is_skin
+    seed_r = (yy >= 530) & (yy <= 590) & (xx > 524) & is_skin
+    lys, lxs = np.where(seed_l)
+    rys, rxs = np.where(seed_r)
+    seeds = list(zip(lys.tolist(), lxs.tolist())) + list(zip(rys.tolist(), rxs.tolist()))
+    skin_cc = flood_fill_mask(is_skin & roi, seeds)
+
+    erase_mask = (skin_cc | (dilate(skin_cc, 4) & (~fabric_protected)) | arm_l_mask | arm_r_mask) & (~fabric_protected)
     torso_arr[erase_mask, 3] = 0
+    torso_arr[arm_l_mask | arm_r_mask, 3] = 0
     # Clean any 1px stray fringe below fingertips (y > 740, outside dress)
     torso_arr[740:860, :265, 3] = 0
     torso_arr[740:860, 600:, 3] = 0
