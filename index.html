@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live2D-Style Rig Viewer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <h1>Live2D-Style Rig Viewer</h1>
+      <span class="badge">WebGL2 Mesh</span>
+      <div class="char-switcher" role="group" aria-label="Character Switcher">
+        <button class="char-btn active" data-char="kuromi" type="button">Melon (Kuromi)</button>
+        <button class="char-btn" data-char="floral" type="button">Mankaew (Floral)</button>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-show-mesh" class="pill-btn accent-cyan" type="button" aria-pressed="false">
+        <span class="icon">⬡</span> Show Mesh
+      </button>
+      <button id="btn-mouse-track" class="pill-btn active" type="button" aria-pressed="true">
+        <span class="icon">◎</span> Mouse Tracking
+      </button>
+      <button id="btn-auto-blink" class="pill-btn active" type="button" aria-pressed="true">
+        <span class="icon">◔</span> Auto Blink
+      </button>
+      <button id="btn-reset-pose" class="pill-btn" type="button">
+        <span class="icon">↺</span> Reset Pose
+      </button>
+      <button id="btn-snapshot" class="pill-btn accent-rose" type="button">
+        <span class="icon">📷</span> Snapshot
+      </button>
+      <a href="game.html" class="pill-btn active" style="text-decoration:none;">🎮 Kid Math Game</a>
+      <span id="fps-badge" class="fps-badge">60 FPS</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Panel: Expressions & Motions -->
+    <aside class="panel panel-left">
+      <section class="panel-section">
+        <h2 class="section-title">Expressions</h2>
+        <div id="expression-grid" class="preset-grid">
+          <button class="preset-btn active" data-expr="normal" type="button">Normal</button>
+          <button class="preset-btn" data-expr="pout" type="button">Pout / Tsundere</button>
+          <button class="preset-btn" data-expr="blush" type="button">Blush</button>
+          <button class="preset-btn" data-expr="wink" type="button">Wink</button>
+          <button class="preset-btn" data-expr="surprised" type="button">Surprised</button>
+          <button class="preset-btn" data-expr="closed" type="button">Eyes Closed</button>
+          <button class="preset-btn" data-expr="happy" type="button">Happy</button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h2 class="section-title">Motions</h2>
+        <div id="motion-grid" class="preset-grid">
+          <button class="preset-btn motion-btn" data-motion="wave" type="button">Wave</button>
+          <button class="preset-btn motion-btn" data-motion="cheer" type="button">Cheer</button>
+          <button class="preset-btn motion-btn" data-motion="dance" type="button">Dance</button>
+          <button class="preset-btn motion-btn" data-motion="walk" type="button">Walk</button>
+          <button class="preset-btn motion-btn" data-motion="bow" type="button">Bow</button>
+          <button class="preset-btn motion-btn" data-motion="shy" type="button">Shy</button>
+          <button class="preset-btn motion-btn" data-motion="look" type="button">Look Around</button>
+          <button class="preset-btn motion-btn" data-motion="nod" type="button">Nod</button>
+          <button class="preset-btn motion-btn" data-motion="tilt" type="button">Head Tilt</button>
+          <button class="preset-btn motion-btn" data-motion="talk" type="button">Talk</button>
+          <button class="preset-btn motion-btn" data-motion="wind" type="button">Wind Gust</button>
+          <button class="preset-btn motion-btn" data-motion="jump" type="button">Jump</button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h2 class="section-title">Layers</h2>
+        <div id="layers-list" class="layers-list"></div>
+      </section>
+    </aside>
+
+    <!-- Center Viewport -->
+    <section id="viewport" class="viewport bg-studio">
+      <canvas id="gl-canvas"></canvas>
+      <canvas id="overlay-canvas"></canvas>
+
+      <div id="loading-overlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <p>Loading character rig &amp; textures…</p>
+      </div>
+
+      <div class="viewport-hud">
+        <div class="hud-group">
+          <button id="btn-zoom-out" class="hud-btn" title="Zoom Out" type="button">−</button>
+          <span id="zoom-readout" class="hud-readout">100%</span>
+          <button id="btn-zoom-in" class="hud-btn" title="Zoom In" type="button">+</button>
+          <button id="btn-zoom-reset" class="hud-btn" title="Full Body View" type="button">Fit</button>
+          <button id="btn-zoom-face" class="hud-btn" title="Face Close-up" type="button">Face</button>
+        </div>
+        <div class="hud-group">
+          <button class="bg-btn active" data-bg="studio" type="button">Studio Dark</button>
+          <button class="bg-btn" data-bg="grid" type="button">Grid</button>
+          <button class="bg-btn" data-bg="light" type="button">Light</button>
+          <button class="bg-btn" data-bg="chroma" type="button">Chroma Green</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Panel: Real-time Parameter Sliders -->
+    <aside class="panel panel-right">
+      <div class="panel-header-row">
+        <h2 class="section-title">Parameters</h2>
+        <span class="hint-text">Double-click to reset</span>
+      </div>
+      <div id="sliders-container" class="sliders-container"></div>
+    </aside>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

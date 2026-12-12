@@ -1,0 +1,10 @@
+# Raw source images & intermediate extraction previews/backups
+assets/raw/
+assets/kuromi/raw/
+assets/parts/_*
+assets/kuromi/parts/_*
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+node_modules/

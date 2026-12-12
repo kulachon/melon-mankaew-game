@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>แต่งตัวน้องคนเก่ง — เกมคณิต ป.3–ป.4</title>
+  <link rel="stylesheet" href="game.css" />
+</head>
+<body>
+  <header class="game-topbar">
+    <div class="brand-group">
+      <span class="brand-logo">🎀</span>
+      <div>
+        <h1>แต่งตัวน้องคนเก่ง</h1>
+        <p class="subtitle">เกมคณิตศาสตร์ ป.3–ป.4 สะสมดาวปลดล็อกชุดน่ารัก</p>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" aria-label="โหมดเกม">
+      <button id="tab-quiz" class="mode-tab active" type="button">✏️ ทำแบบฝึกหัด</button>
+      <button id="tab-wardrobe" class="mode-tab" type="button">👗 ห้องแต่งตัว</button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="char-pills" role="group" aria-label="เลือกตัวละคร">
+        <button class="char-pill active" data-char="kuromi" type="button">🖤 น้องเมล่อน</button>
+        <button class="char-pill" data-char="floral" type="button">🌸 น้องมันแกว</button>
+      </div>
+      <div class="star-pill" title="ดาวสะสม">
+        <span>⭐</span>
+        <strong id="star-count">30</strong>
+        <span>ดาว</span>
+      </div>
+      <button id="btn-sound" class="icon-btn" title="เปิด/ปิดเสียง" type="button">🔊</button>
+      <a href="index.html" class="studio-link" title="กลับไปหน้าสตูดิโอ">⚙️ สตูดิโอ</a>
+    </div>
+  </header>
+
+  <main class="game-main">
+    <!-- Left Stage: Animated Character + Illustrated Scene + Accessories -->
+    <section id="stage" class="stage-card">
+      <canvas id="bg-canvas"></canvas>
+      <canvas id="back-acc-canvas"></canvas>
+      <canvas id="gl-canvas"></canvas>
+      <canvas id="front-acc-canvas"></canvas>
+
+      <div id="speech-bubble" class="speech-bubble">
+        สวัสดีค่า! น้องเมล่อนพร้อมแล้ว มาทำเลขเก็บดาวไปแต่งตัวกันเถอะ ⭐
+      </div>
+
+      <div id="stage-loading" class="stage-loading">
+        <div class="loader-spin"></div>
+        <p>กำลังพาน้องมาที่เวที…</p>
+      </div>
+
+      <div class="stage-actions">
+        <button class="pose-chip" data-pose="wave" type="button">👋 ทักทาย</button>
+        <button class="pose-chip" data-pose="cheer" type="button">🎉 ดีใจ</button>
+        <button class="pose-chip" data-pose="dance" type="button">💃 เต้น</button>
+        <button class="pose-chip" data-pose="bow" type="button">🎀 โค้ง</button>
+        <button id="btn-zoom-face" class="pose-chip" type="button">🔍 ซูมหน้า</button>
+        <button id="btn-photo" class="pose-chip photo-chip" type="button">📸 ถ่ายรูปเก็บไว้!</button>
+      </div>
+    </section>
+
+    <!-- Right Panel: Quiz Mode OR Wardrobe Mode -->
+    <section class="activity-card">
+      <!-- QUIZ PANEL -->
+      <div id="panel-quiz" class="panel-view">
+        <div class="filter-row">
+          <div class="pill-group" id="topic-pills">
+            <button class="filter-pill active" data-topic="mix" type="button">🌈 รวมมิตร</button>
+            <button class="filter-pill" data-topic="add" type="button">➕ บวก</button>
+            <button class="filter-pill" data-topic="sub" type="button">➖ ลบ</button>
+            <button class="filter-pill" data-topic="mul" type="button">✖️ คูณ</button>
+            <button class="filter-pill" data-topic="div" type="button">➗ หาร</button>
+          </div>
+          <div class="pill-group" id="level-pills">
+            <button class="filter-pill active" data-level="1" type="button">⭐ ป.3 (ง่าย)</button>
+            <button class="filter-pill" data-level="2" type="button">⭐⭐ ป.3–4 (กลาง)</button>
+            <button class="filter-pill" data-level="3" type="button">⭐⭐⭐ ป.4 (ท้าทาย)</button>
+          </div>
+        </div>
+
+        <div class="progress-bar-row">
+          <div id="round-stars" class="round-stars"></div>
+          <span id="combo-badge" class="combo-badge hidden">🔥 คอมโบ x2!</span>
+        </div>
+
+        <div id="question-box" class="question-box">
+          <div class="q-meta">
+            <span id="q-number">ข้อที่ 1 / 5</span>
+            <span id="q-reward">+10 ⭐</span>
+          </div>
+          <div id="q-prompt" class="q-prompt">24 + 18 = ?</div>
+          <div id="q-feedback" class="q-feedback"></div>
+        </div>
+
+        <div id="choices-grid" class="choices-grid"></div>
+
+        <!-- Victory Card (shown at 5/5) -->
+        <div id="victory-box" class="victory-box hidden">
+          <div class="victory-emoji">🎉</div>
+          <h2>เก่งมากเลย! ผ่านด่านครบ 5 ข้อแล้ว!</h2>
+          <p id="victory-summary" class="victory-summary">ตอบถูก 5/5 ข้อ ได้รับ +50 ⭐</p>
+          <div class="victory-actions">
+            <button id="btn-open-gift" class="gift-btn" type="button">🎁 กดเปิดกล่องของขวัญ!</button>
+            <p id="gift-result" class="gift-result hidden"></p>
+            <div class="victory-nav">
+              <button id="btn-go-wardrobe" class="primary-btn" type="button">👗 ไปแต่งตัวน้องเลย!</button>
+              <button id="btn-next-round" class="secondary-btn" type="button">▶️ เล่นรอบต่อไป</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WARDROBE PANEL -->
+      <div id="panel-wardrobe" class="panel-view hidden">
+        <div class="wardrobe-header">
+          <h2>👗 ห้องแต่งตัวของน้อง</h2>
+          <p>ใช้ดาว ⭐ ที่สะสมได้มาปลดล็อกของน่ารักๆ เลย!</p>
+        </div>
+
+        <div id="category-tabs" class="category-tabs"></div>
+        <div id="wardrobe-grid" class="wardrobe-grid"></div>
+
+        <div class="expr-strip">
+          <span class="expr-label">เปลี่ยนสีหน้าน้อง:</span>
+          <div id="expr-pills" class="expr-pills">
+            <button class="expr-pill active" data-expr="normal" type="button">😊 ปกติ</button>
+            <button class="expr-pill" data-expr="happy" type="button">😄 ยิ้มกว้าง</button>
+            <button class="expr-pill" data-expr="wink" type="button">😉 ขยิบตา</button>
+            <button class="expr-pill" data-expr="blush" type="button">😳 เขิน</button>
+            <button class="expr-pill" data-expr="pout" type="button">😤 แก้มป่อง</button>
+            <button class="expr-pill" data-expr="surprised" type="button">😮 ตกใจ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
