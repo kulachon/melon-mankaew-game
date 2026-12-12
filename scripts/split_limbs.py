@@ -65,8 +65,87 @@ def dilate(mask: np.ndarray, r: int = 2) -> np.ndarray:
     return out
 
 
-def extract_clean_arm_l(arr: np.ndarray) -> tuple[Image.Image, np.ndarray]:
-    """Extract viewer's left arm (+ pearl bracelet) with zero specks and clean shoulder cap."""
+def flood_fill_mask(passable: np.ndarray, seeds: list[tuple[int, int]]) -> np.ndarray:
+    h, w = passable.shape
+    visited = np.zeros((h, w), dtype=bool)
+    q = deque()
+    for sy, sx in seeds:
+        if 0 <= sy < h and 0 <= sx < w and passable[sy, sx] and not visited[sy, sx]:
+            visited[sy, sx] = True
+            q.append((sy, sx))
+    while q:
+        cy, cx = q.popleft()
+        for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+            if 0 <= ny < h and 0 <= nx < w and passable[ny, nx] and not visited[ny, nx]:
+                visited[ny, nx] = True
+                q.append((ny, nx))
+    return visited
+
+
+def chroma_key_rgba(rgb: np.ndarray) -> Image.Image:
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    max_rb = np.maximum(r, b)
+    g_excess = g - max_rb
+    is_chroma = (g_excess > 42.0) & (g > 115.0)
+    bg_region = flood_fill_mask(is_chroma, [(0, 0), (0, rgb.shape[1] - 1), (rgb.shape[0] - 1, 0), (rgb.shape[0] - 1, rgb.shape[1] - 1)]) | ((g_excess > 90.0) & (g > 170.0))
+    edge_band = dilate(bg_region, 3) & (~bg_region)
+    alpha = np.where(bg_region, 0.0, 255.0)
+    edge_ramp = np.clip(1.0 - (g_excess - 18.0) / 72.0, 0.0, 1.0)
+    alpha = np.where(edge_band & (g_excess > 18.0) & (g > 95.0), edge_ramp * 255.0, alpha)
+    despill_mask = edge_band | bg_region
+    despilled_g = np.minimum(g, max_rb + 4.0)
+    out_r = np.where(alpha < 1.0, 0.0, r)
+    out_g = np.where(alpha < 1.0, 0.0, np.where(despill_mask & (g_excess > 12.0), despilled_g, g))
+    out_b = np.where(alpha < 1.0, 0.0, b)
+    rgba = np.stack([out_r, out_g, out_b, alpha], axis=-1)
+    return Image.fromarray(np.clip(np.round(rgba), 0, 255).astype(np.uint8), mode="RGBA")
+
+
+def extract_sailor_shoulder_l(w: int, h: int) -> tuple[np.ndarray, tuple[int, int]]:
+    """
+    Extract Mankaew's clean unobstructed bare left shoulder + upper arm (y in [410, 560])
+    from assets/raw/outfit_sailor.jpg, returning (rgba_array, (pivot_x, pivot_y)).
+    """
+    raw_path = ROOT / "assets" / "raw" / "outfit_sailor.jpg"
+    im = Image.open(raw_path).convert("RGB").resize((864, 1152), Image.Resampling.LANCZOS)
+    rgba = chroma_key_rgba(np.asarray(im, dtype=np.float32))
+    padded = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    padded.paste(rgba, (0, 0))
+    sarr = np.asarray(padded, dtype=np.float32)
+
+    sa = sarr[:, :, 3]
+    sr, sg, sb = sarr[:, :, 0], sarr[:, :, 1], sarr[:, :, 2]
+    is_skin = (sa > 40) & (sr > 145) & (sg > 85) & (sr > sg) & ((sr - sb) > 24) & ((sg - sb) >= 12)
+    is_white_bodice = (sa > 40) & (sb > 175) & (sr > 180)
+    is_pink_collar = (sa > 40) & (sr > 155) & (sb >= sg - 5) & (~is_skin)
+    is_fabric = is_white_bodice | is_pink_collar
+
+    roi = np.zeros((h, w), dtype=bool)
+    roi[410:565, 275:356] = True
+    seed_ys, seed_xs = np.where(is_skin & roi & (np.arange(h)[:, None] >= 515) & (np.arange(h)[:, None] <= 550) & (np.arange(w)[None, :] >= 295) & (np.arange(w)[None, :] <= 335))
+    seeds = list(zip(seed_ys.tolist(), seed_xs.tolist()))
+    skin_cc = flood_fill_mask(is_skin & roi, seeds)
+
+    # Include crisp 2px outer dark-brown anime ink outline, allowing 2px tuck behind collar/bodice
+    lum = 0.299 * sr + 0.587 * sg + 0.114 * sb
+    outline_band = dilate(skin_cc, 2) & (~skin_cc) & (sa > 20) & (lum < 185) & (~is_white_bodice)
+    sh_mask = largest_cc((skin_cc | outline_band) & roi)
+
+    out_arr = np.zeros_like(sarr)
+    out_arr[sh_mask] = sarr[sh_mask]
+
+    # Measure anatomical deltoid ball center from top curve of extracted bare shoulder
+    sys_s, sxs_s = np.where(skin_cc)
+    top_y = int(sys_s.min())
+    mid_band = skin_cc[top_y + 18 : top_y + 44, :]
+    my, mx = np.where(mid_band)
+    piv_x = int(round(float(mx.mean()))) if len(mx) else 326
+    piv_y = top_y + 34
+    return out_arr, (piv_x, piv_y)
+
+
+def extract_clean_arm_l(arr: np.ndarray) -> tuple[Image.Image, np.ndarray, tuple[int, int]]:
+    """Extract viewer's left arm (+ pearl bracelet) with clean Sailor bare shoulder and zero specks."""
     h, w, _ = arr.shape
     a = arr[:, :, 3]
     r = arr[:, :, 0].astype(np.float32)
@@ -90,14 +169,10 @@ def extract_clean_arm_l(arr: np.ndarray) -> tuple[Image.Image, np.ndarray]:
             split_l[y] = sd - 1
 
     known_ys = sorted(split_l.keys())
-    y_first = known_ys[0]
-    x_first = split_l[y_first]
-
     mask = np.zeros((h, w), dtype=bool)
     for y in range(448, 845):
         row_fg = a[y] > 12
         if y < 505:
-            # Armpit zone: strictly warm skin + 2px dark outline, NO dress/leaves
             skin_xs = np.where(is_skin[y, 285:352])[0] + 285
             if len(skin_xs):
                 sx0 = max(280, int(skin_xs.min()) - 3)
@@ -111,28 +186,55 @@ def extract_clean_arm_l(arr: np.ndarray) -> tuple[Image.Image, np.ndarray]:
                 sx = split_l[nearest_y]
             mask[y, 175:sx] = row_fg[175:sx]
 
-    # Keep ONLY largest connected component to guarantee zero floating specks
     mask = largest_cc(mask)
 
-    arm_arr = np.zeros_like(arr)
+    arm_arr = np.zeros_like(arr, dtype=np.float32)
     arm_arr[mask] = arr[mask]
 
-    # Sample mid-upper arm warm peach skin (y in [495, 525]) for seamless shoulder extension
-    sample_patch = arm_arr[495:525, 295:340]
+    # Graft clean bare rounded shoulder from Sailor outfit
+    sailor_sh, pivot_l = extract_sailor_shoulder_l(w, h)
+
+    # Color-match Sailor shoulder skin to Floral upper-arm skin over y in [512, 545]
+    ov_floral = (arm_arr[512:545, :, 3] > 200) & (r[512:545] > g[512:545]) & ((r[512:545] - b[512:545]) > 25)
+    ov_sailor = (sailor_sh[512:545, :, 3] > 200) & (sailor_sh[512:545, :, 0] > sailor_sh[512:545, :, 1])
+    ov_both = ov_floral & ov_sailor
+    if np.any(ov_both):
+        delta = np.mean(arm_arr[512:545][ov_both][:, :3] - sailor_sh[512:545][ov_both][:, :3], axis=0)
+        delta = np.clip(delta, -12.0, 12.0)
+        s_valid = sailor_sh[:, :, 3] > 10
+        sailor_sh[s_valid, :3] = np.clip(sailor_sh[s_valid, :3] + delta, 0.0, 255.0)
+
+    # Smooth vertical cross-fade across y in [510, 536]
+    combined = arm_arr.copy()
+    combined[:510] = sailor_sh[:510]
+    for y in range(510, 536):
+        t = (y - 510) / 26.0
+        sa_a = sailor_sh[y, :, 3:4] / 255.0
+        fa_a = arm_arr[y, :, 3:4] / 255.0
+        a_mix = sa_a * (1.0 - t) + fa_a * t
+        rgb_mix = sailor_sh[y, :, :3] * sa_a * (1.0 - t) + arm_arr[y, :, :3] * fa_a * t
+        combined[y, :, :3] = np.where(a_mix > 0.01, rgb_mix / np.maximum(a_mix, 0.01), 0.0)
+        combined[y, :, 3:4] = a_mix * 255.0
+
+    # Keep ONLY largest connected component to guarantee zero stray specks
+    clean_cc = largest_cc(combined[:, :, 3] > 12)
+    combined[~clean_cc] = 0.0
+    arm_im = Image.fromarray(np.clip(np.round(combined), 0, 255).astype(np.uint8), mode="RGBA")
+
+    # Sample mid-upper arm warm peach skin for inner shoulder-socket backing (tucked inward behind bodice)
+    sample_patch = combined[495:525, 295:340]
     skin_px = sample_patch[sample_patch[:, :, 3] > 200][:, :3]
     cap_rgb = np.median(skin_px, axis=0).astype(np.uint8) if len(skin_px) else np.array([245, 195, 145], dtype=np.uint8)
 
-    arm_im = Image.fromarray(arm_arr, mode="RGBA")
-    # Paint smooth rounded shoulder socket extension tucked behind flutter sleeve
     cap = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(cap)
-    # Centered inside shoulder socket (328, 468)
+    # Tucked strictly inward behind bodice armhole (x in [320, 358], y in [426, 502])
     draw.ellipse(
-        (306, 442, 344, 496),
+        (320, 426, 358, 502),
         fill=(int(cap_rgb[0]), int(cap_rgb[1]), int(cap_rgb[2]), 255),
     )
     arm_im = Image.alpha_composite(cap, arm_im)
-    return arm_im, mask
+    return arm_im, mask, pivot_l
 
 
 def extract_clean_arm_r(arr: np.ndarray, arm_l_im: Image.Image) -> tuple[Image.Image, np.ndarray]:
@@ -264,7 +366,7 @@ def main() -> None:
     arr = np.asarray(src_im).copy()
     h, w, _ = arr.shape
 
-    arm_l_im, arm_l_mask = extract_clean_arm_l(arr)
+    arm_l_im, arm_l_mask, pivot_l = extract_clean_arm_l(arr)
     arm_r_im, arm_r_mask = extract_clean_arm_r(arr, arm_l_im)
     arm_l_im.save(PARTS_DIR / "arm_l.png")
     arm_r_im.save(PARTS_DIR / "arm_r.png")
@@ -318,12 +420,15 @@ def main() -> None:
         torso_arr[hem_y[x] + 2 :, x, 3] = 0
     for x in range(440, 565):
         torso_arr[hem_y[x] + 2 :, x, 3] = 0
+    # Keep only the main torso/dress connected component (removes all stray outer-arm outline specks)
+    torso_cc = largest_cc(torso_arr[:, :, 3] > 12)
+    torso_arr[~torso_cc, 3] = 0
     torso_im = Image.fromarray(torso_arr, mode="RGBA")
     torso_im.save(body_path)
 
-    # Symmetrical shoulder pivots centered inside shoulder sockets
-    pivot_l = (328, 468)
-    pivot_r = (536, 468)
+    # Symmetrical shoulder pivots centered inside deltoid ball
+    pivot_r = (w - pivot_l[0], pivot_l[1])
+    print(f"Mankaew shoulder pivots: pivot_l={pivot_l}, pivot_r={pivot_r}")
 
     cfg_path = PARTS_DIR / "rig_config.json"
     backup_cfg = PARTS_DIR / "_rig_config_pre_limbs_backup.json"

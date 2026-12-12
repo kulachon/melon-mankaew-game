@@ -72,19 +72,103 @@ def row_runs(mask_1d: np.ndarray) -> list[tuple[int, int]]:
     return list(zip(np.where(edges == 1)[0].tolist(), np.where(edges == -1)[0].tolist()))
 
 
+def flood_fill_mask(passable: np.ndarray, seeds: list[tuple[int, int]]) -> np.ndarray:
+    h, w = passable.shape
+    visited = np.zeros((h, w), dtype=bool)
+    q = deque()
+    for sy, sx in seeds:
+        if 0 <= sy < h and 0 <= sx < w and passable[sy, sx] and not visited[sy, sx]:
+            visited[sy, sx] = True
+            q.append((sy, sx))
+    while q:
+        cy, cx = q.popleft()
+        for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+            if 0 <= ny < h and 0 <= nx < w and passable[ny, nx] and not visited[ny, nx]:
+                visited[ny, nx] = True
+                q.append((ny, nx))
+    return visited
+
+
+def extract_arm_erase_mask(arr: np.ndarray, is_melon: bool) -> np.ndarray:
+    """
+    Flood-fill warm arm skin from known bare mid-arm bands so sleeve cuffs,
+    collars, and waist bows stay 100% intact without ragged cuts or ghost chunks.
+    """
+    h, w, _ = arr.shape
+    a = arr[:, :, 3]
+    r = arr[:, :, 0].astype(np.float32)
+    g = arr[:, :, 1].astype(np.float32)
+    b = arr[:, :, 2].astype(np.float32)
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+
+    if is_melon:
+        is_skin = (a > 40) & (r > 165) & (g > 110) & (r > g) & ((r - b) > 22) & ((g - b) >= 10)
+        y_top, y_bot = 468, 710
+        yy, xx = np.mgrid[0:h, 0:w]
+        seed_l = (yy >= 520) & (yy <= 560) & (xx < 310) & is_skin
+        seed_r = (yy >= 520) & (yy <= 560) & (xx > 554) & is_skin
+    else:
+        is_skin = (a > 40) & (r > 140) & (g > 80) & (r > g) & ((r - b) > 24) & ((g - b) >= 12)
+        y_top, y_bot = 405, 860
+        yy, xx = np.mgrid[0:h, 0:w]
+        seed_l = (yy >= 530) & (yy <= 590) & (xx < 340) & is_skin
+        seed_r = (yy >= 530) & (yy <= 590) & (xx > 524) & is_skin
+
+    roi = np.zeros((h, w), dtype=bool)
+    roi[y_top:y_bot, :] = True
+
+    lys, lxs = np.where(seed_l)
+    rys, rxs = np.where(seed_r)
+    seeds = list(zip(lys.tolist(), lxs.tolist())) + list(zip(rys.tolist(), rxs.tolist()))
+    skin_cc = flood_fill_mask(is_skin & roi, seeds)
+
+    is_fabric = (a > 40) & (~is_skin) & (lum >= 125)
+    fabric_protected = is_fabric | dilate(is_fabric, 1)
+    arm_outline = dilate(skin_cc, 4) & (~skin_cc) & (~fabric_protected) & roi
+    return skin_cc | arm_outline
+
+
+def keep_largest_torso_cc(arr: np.ndarray) -> None:
+    """Zero out any stray disconnected outline specks outside the main torso/dress."""
+    mask = arr[:, :, 3] > 12
+    h, w = mask.shape
+    visited = np.zeros((h, w), dtype=bool)
+    best_comp = []
+    for y0, x0 in zip(*np.where(mask)):
+        if visited[y0, x0]:
+            continue
+        comp = []
+        q = deque([(int(y0), int(x0))])
+        visited[y0, x0] = True
+        while q:
+            cy, cx = q.popleft()
+            comp.append((cy, cx))
+            for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not visited[ny, nx]:
+                    visited[ny, nx] = True
+                    q.append((ny, nx))
+        if len(comp) > len(best_comp):
+            best_comp = comp
+    keep = np.zeros((h, w), dtype=bool)
+    if best_comp:
+        ys, xs = zip(*best_comp)
+        keep[ys, xs] = True
+    arr[~keep, 3] = 0
+
+
 def process_melon_outfit(raw_path: Path, out_path: Path) -> Image.Image:
     im = Image.open(raw_path).convert("RGB").resize((864, 1152), Image.Resampling.LANCZOS)
     rgba = chroma_key_rgba(np.asarray(im, dtype=np.float32))
     arr = np.asarray(rgba).copy()
     h, w, _ = arr.shape
     a = arr[:, :, 3]
-    r = arr[:, :, 0].astype(np.float32)
-    g = arr[:, :, 1].astype(np.float32)
-    b = arr[:, :, 2].astype(np.float32)
 
-    is_skin = (a > 50) & (r > 175) & (g > 120) & ((r - b) > 25) & (r > g)
-    # Erase separated arm runs + bare skin below sleeves (y in [470, 710])
-    for y in range(470, 710):
+    # Connected-component arm skin + outer outline removal (never eats pink puff sleeves)
+    erase_arm = extract_arm_erase_mask(arr, is_melon=True)
+    arr[erase_arm, 3] = 0
+
+    # Also erase any separated outer arm/hand runs below y=495
+    for y in range(495, 710):
         runs = row_runs(a[y] > 15)
         dress_run = next((rn for rn in runs if rn[0] <= 432 <= rn[1]), None)
         if dress_run:
@@ -93,12 +177,6 @@ def process_melon_outfit(raw_path: Path, out_path: Path) -> Image.Image:
                 arr[y, :sd, 3] = 0
             if any(rn[0] > ed + 2 and rn[1] > 554 for rn in runs):
                 arr[y, ed:, 3] = 0
-        # Also erase warm skin protruding under sleeve cuffs (y in [470, 540])
-        if y < 545:
-            skin_l = is_skin[y, :325]
-            skin_r = is_skin[y, 539:]
-            arr[y, :325][dilate(skin_l[None, :], 2)[0], 3] = 0
-            arr[y, 539:][dilate(skin_r[None, :], 2)[0], 3] = 0
 
     # Erase legs/feet below skirt hem (find lowest wide skirt row around y in [780, 860])
     hem_y = 828
@@ -107,6 +185,7 @@ def process_melon_outfit(raw_path: Path, out_path: Path) -> Image.Image:
         if any(rn[0] <= 432 <= rn[1] and (rn[1] - rn[0]) > 140 for rn in runs):
             hem_y = y
     arr[hem_y + 2 :, :, 3] = 0
+    keep_largest_torso_cc(arr)
 
     out_im = Image.fromarray(arr, mode="RGBA")
     out_im.save(out_path)
@@ -121,26 +200,21 @@ def process_mankaew_outfit(raw_path: Path, out_path: Path) -> Image.Image:
     arr = np.asarray(padded).copy()
     h, w, _ = arr.shape
     a = arr[:, :, 3]
-    r = arr[:, :, 0].astype(np.float32)
-    g = arr[:, :, 1].astype(np.float32)
-    b = arr[:, :, 2].astype(np.float32)
 
-    is_skin = (a > 50) & (r > 150) & (g > 90) & ((r - b) > 25) & (r > g)
-    # Erase arms & hands outside central dress run (y in [445, 860])
-    for y in range(445, 860):
+    # Connected-component arm/shoulder skin + outer outline removal (keeps collar & waist bow intact)
+    erase_arm = extract_arm_erase_mask(arr, is_melon=False)
+    arr[erase_arm, 3] = 0
+
+    # Erase separated outer arm/hand runs outside central dress run (y in [500, 860])
+    for y in range(500, 860):
         runs = row_runs(a[y] > 15)
         dress_run = next((rn for rn in runs if rn[0] <= 432 <= rn[1]), None)
-        if dress_run and y >= 500:
+        if dress_run:
             sd, ed = dress_run
             if any(rn[1] < sd - 2 and rn[0] < 355 for rn in runs):
                 arr[y, :sd, 3] = 0
             if any(rn[0] > ed + 2 and rn[1] > 525 for rn in runs):
                 arr[y, ed:, 3] = 0
-        if y < 530:
-            skin_l = is_skin[y, :342]
-            skin_r = is_skin[y, 522:]
-            arr[y, :342][dilate(skin_l[None, :], 2)[0], 3] = 0
-            arr[y, 522:][dilate(skin_r[None, :], 2)[0], 3] = 0
 
     # Erase lower tights below skirt hem (find lowest wide skirt row around y in [1030, 1105])
     hem_y = 1074
@@ -149,6 +223,7 @@ def process_mankaew_outfit(raw_path: Path, out_path: Path) -> Image.Image:
         if any(rn[0] <= 432 <= rn[1] and (rn[1] - rn[0]) > 180 for rn in runs):
             hem_y = y
     arr[hem_y + 2 :, :, 3] = 0
+    keep_largest_torso_cc(arr)
 
     out_im = Image.fromarray(arr, mode="RGBA")
     out_im.save(out_path)
