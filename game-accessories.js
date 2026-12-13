@@ -3,84 +3,84 @@
 export const WARDROBE_ITEMS = [
   // Real Swappable Dresses (outfit)
   { id: "outfit_default", slot: "outfit", name: "ชุดต้นฉบับ", icon: "👗", price: 0, fileSuffix: null },
-  { id: "outfit_princess", slot: "outfit", name: "ชุดเจ้าหญิงฟรุ้งฟริ้ง", icon: "👸", price: 40, fileSuffix: "outfit_princess.png" },
-  { id: "outfit_sailor", slot: "outfit", name: "ชุดนักเรียนริบบิ้น", icon: "🎀", price: 45, fileSuffix: "outfit_sailor.png" },
+  { id: "outfit_princess", slot: "outfit", name: "ชุดเจ้าหญิงฟรุ้งฟริ้ง", icon: "👸", price: 400, fileSuffix: "outfit_princess.png" },
+  { id: "outfit_sailor", slot: "outfit", name: "ชุดนักเรียนริบบิ้น", icon: "🎀", price: 450, fileSuffix: "outfit_sailor.png" },
 
   // Dress Color Themes (outfitColor)
   { id: "ocol_default", slot: "outfitColor", name: "สีเดิม", icon: "🎨", price: 0, tint: null, strength: 0, sparkle: 0 },
-  { id: "ocol_sakura", slot: "outfitColor", name: "ชมพูซากุระ", icon: "🌸", price: 20, swatch: "#ff8fab", tint: [1.0, 0.56, 0.72], strength: 0.68, sparkle: 0 },
-  { id: "ocol_sky", slot: "outfitColor", name: "ฟ้าเมฆใส", icon: "☁️", price: 20, swatch: "#7cc6fe", tint: [0.48, 0.78, 1.0], strength: 0.68, sparkle: 0 },
-  { id: "ocol_mint", slot: "outfitColor", name: "มิ้นต์มาการอง", icon: "🍬", price: 25, swatch: "#72efdd", tint: [0.45, 0.94, 0.85], strength: 0.68, sparkle: 0 },
-  { id: "ocol_lemon", slot: "outfitColor", name: "เลมอนสดใส", icon: "🍋", price: 25, swatch: "#ffe066", tint: [1.0, 0.88, 0.42], strength: 0.68, sparkle: 0 },
-  { id: "ocol_galaxy", slot: "outfitColor", name: "ม่วงกาแล็กซีวิบวับ", icon: "🌌", price: 35, swatch: "#b388ff", tint: [0.72, 0.52, 1.0], strength: 0.74, sparkle: 1.0 },
+  { id: "ocol_sakura", slot: "outfitColor", name: "ชมพูซากุระ", icon: "🌸", price: 200, swatch: "#ff8fab", tint: [1.0, 0.56, 0.72], strength: 0.68, sparkle: 0 },
+  { id: "ocol_sky", slot: "outfitColor", name: "ฟ้าเมฆใส", icon: "☁️", price: 200, swatch: "#7cc6fe", tint: [0.48, 0.78, 1.0], strength: 0.68, sparkle: 0 },
+  { id: "ocol_mint", slot: "outfitColor", name: "มิ้นต์มาการอง", icon: "🍬", price: 250, swatch: "#72efdd", tint: [0.45, 0.94, 0.85], strength: 0.68, sparkle: 0 },
+  { id: "ocol_lemon", slot: "outfitColor", name: "เลมอนสดใส", icon: "🍋", price: 250, swatch: "#ffe066", tint: [1.0, 0.88, 0.42], strength: 0.68, sparkle: 0 },
+  { id: "ocol_galaxy", slot: "outfitColor", name: "ม่วงกาแล็กซีวิบวับ", icon: "🌌", price: 350, swatch: "#b388ff", tint: [0.72, 0.52, 1.0], strength: 0.74, sparkle: 1.0 },
 
   // Hair Colors (hair)
   { id: "hair_default", slot: "hair", name: "น้ำตาลธรรมชาติ", icon: "🤎", price: 0, tint: null, strength: 0 },
-  { id: "hair_black", slot: "hair", name: "ดำขลับ", icon: "🖤", price: 15, swatch: "#26232b", tint: [0.16, 0.14, 0.19], strength: 0.82 },
-  { id: "hair_blonde", slot: "hair", name: "ทองคาราเมล", icon: "💛", price: 20, swatch: "#f6c967", tint: [0.96, 0.78, 0.38], strength: 0.85 },
-  { id: "hair_pink", slot: "hair", name: "ชมพูซากุระ", icon: "🩷", price: 25, swatch: "#ff8fb8", tint: [1.0, 0.55, 0.74], strength: 0.86 },
-  { id: "hair_lavender", slot: "hair", name: "ม่วงลาเวนเดอร์", icon: "💜", price: 30, swatch: "#b892ff", tint: [0.72, 0.56, 1.0], strength: 0.86 },
-  { id: "hair_blue", slot: "hair", name: "ฟ้าพาสเทล", icon: "🩵", price: 30, swatch: "#72c4ff", tint: [0.42, 0.76, 1.0], strength: 0.86 },
+  { id: "hair_black", slot: "hair", name: "ดำขลับ", icon: "🖤", price: 150, swatch: "#26232b", tint: [0.16, 0.14, 0.19], strength: 0.82 },
+  { id: "hair_blonde", slot: "hair", name: "ทองคาราเมล", icon: "💛", price: 200, swatch: "#f6c967", tint: [0.96, 0.78, 0.38], strength: 0.85 },
+  { id: "hair_pink", slot: "hair", name: "ชมพูซากุระ", icon: "🩷", price: 250, swatch: "#ff8fb8", tint: [1.0, 0.55, 0.74], strength: 0.86 },
+  { id: "hair_lavender", slot: "hair", name: "ม่วงลาเวนเดอร์", icon: "💜", price: 300, swatch: "#b892ff", tint: [0.72, 0.56, 1.0], strength: 0.86 },
+  { id: "hair_blue", slot: "hair", name: "ฟ้าพาสเทล", icon: "🩵", price: 300, swatch: "#72c4ff", tint: [0.42, 0.76, 1.0], strength: 0.86 },
 
   // Makeup — Eye Colors (eye)
   { id: "eye_default", slot: "eye", name: "ตาเดิมธรรมชาติ", icon: "👁️", price: 0, eyeColor: null },
-  { id: "eye_blue", slot: "eye", name: "ฟ้าคริสตัล", icon: "💎", price: 20, swatch: "#38bdf8", eyeColor: { color: "#38bdf8", alpha: 0.85 } },
-  { id: "eye_pink", slot: "eye", name: "ชมพูซากุระ", icon: "🌸", price: 25, swatch: "#f472b6", eyeColor: { color: "#f472b6", alpha: 0.85 } },
-  { id: "eye_violet", slot: "eye", name: "ม่วงลาเวนเดอร์", icon: "🔮", price: 25, swatch: "#a78bfa", eyeColor: { color: "#a78bfa", alpha: 0.85 } },
-  { id: "eye_mint", slot: "eye", name: "เขียวมรกต", icon: "🌿", price: 25, swatch: "#34d399", eyeColor: { color: "#34d399", alpha: 0.85 } },
-  { id: "eye_gold", slot: "eye", name: "ทองประกายดาว", icon: "🌟", price: 30, swatch: "#fbbf24", eyeColor: { color: "#fbbf24", alpha: 0.88 } },
+  { id: "eye_blue", slot: "eye", name: "ฟ้าคริสตัล", icon: "💎", price: 200, swatch: "#38bdf8", eyeColor: { color: "#38bdf8", alpha: 0.85 } },
+  { id: "eye_pink", slot: "eye", name: "ชมพูซากุระ", icon: "🌸", price: 250, swatch: "#f472b6", eyeColor: { color: "#f472b6", alpha: 0.85 } },
+  { id: "eye_violet", slot: "eye", name: "ม่วงลาเวนเดอร์", icon: "🔮", price: 250, swatch: "#a78bfa", eyeColor: { color: "#a78bfa", alpha: 0.85 } },
+  { id: "eye_mint", slot: "eye", name: "เขียวมรกต", icon: "🌿", price: 250, swatch: "#34d399", eyeColor: { color: "#34d399", alpha: 0.85 } },
+  { id: "eye_gold", slot: "eye", name: "ทองประกายดาว", icon: "🌟", price: 300, swatch: "#fbbf24", eyeColor: { color: "#fbbf24", alpha: 0.88 } },
 
   // Makeup — Eyeshadow & Blush (blush)
   { id: "blush_default", slot: "blush", name: "แก้มใสธรรมชาติ", icon: "🌷", price: 0, makeupBlush: null },
-  { id: "blush_peach", slot: "blush", name: "พีชสดใส", icon: "🍑", price: 15, swatch: "#ff9e7d", makeupBlush: { cheekColor: "255, 138, 101", shadowColor: "rgba(255, 160, 122, 0.55)", glitter: false } },
-  { id: "blush_dolly", slot: "blush", name: "ชมพูตุ๊กตา", icon: "🩰", price: 20, swatch: "#ff75a0", makeupBlush: { cheekColor: "255, 95, 148", shadowColor: "rgba(255, 128, 175, 0.58)", glitter: false } },
-  { id: "blush_lilac", slot: "blush", name: "ม่วงนางฟ้า", icon: "🪻", price: 25, swatch: "#c084fc", makeupBlush: { cheekColor: "225, 130, 240", shadowColor: "rgba(192, 132, 252, 0.58)", glitter: false } },
-  { id: "blush_glitter", slot: "blush", name: "เจ้าหญิงวิบวับ", icon: "✨", price: 30, swatch: "#ffd166", makeupBlush: { cheekColor: "255, 118, 165", shadowColor: "rgba(255, 196, 120, 0.62)", glitter: true } },
+  { id: "blush_peach", slot: "blush", name: "พีชสดใส", icon: "🍑", price: 150, swatch: "#ff9e7d", makeupBlush: { cheekColor: "255, 138, 101", shadowColor: "rgba(255, 160, 122, 0.55)", glitter: false } },
+  { id: "blush_dolly", slot: "blush", name: "ชมพูตุ๊กตา", icon: "🩰", price: 200, swatch: "#ff75a0", makeupBlush: { cheekColor: "255, 95, 148", shadowColor: "rgba(255, 128, 175, 0.58)", glitter: false } },
+  { id: "blush_lilac", slot: "blush", name: "ม่วงนางฟ้า", icon: "🪻", price: 250, swatch: "#c084fc", makeupBlush: { cheekColor: "225, 130, 240", shadowColor: "rgba(192, 132, 252, 0.58)", glitter: false } },
+  { id: "blush_glitter", slot: "blush", name: "เจ้าหญิงวิบวับ", icon: "✨", price: 300, swatch: "#ffd166", makeupBlush: { cheekColor: "255, 118, 165", shadowColor: "rgba(255, 196, 120, 0.62)", glitter: true } },
 
   // Makeup — Lipstick & Gloss (lip)
   { id: "lip_default", slot: "lip", name: "ปากใสธรรมชาติ", icon: "🙂", price: 0, lipstick: null },
-  { id: "lip_strawberry", slot: "lip", name: "ชมพูสตรอว์เบอร์รี", icon: "🍓", price: 15, swatch: "#ff6b9d", lipstick: { color: "#ff6b9d", outline: "#b83260", fill: "#e64980" } },
-  { id: "lip_coral", slot: "lip", name: "พีชส้มสดใส", icon: "🍊", price: 20, swatch: "#ff8c69", lipstick: { color: "#ff8c69", outline: "#b84a2c", fill: "#f97352" } },
-  { id: "lip_cherry", slot: "lip", name: "แดงเชอร์รี", icon: "🍒", price: 25, swatch: "#ef4444", lipstick: { color: "#ef4444", outline: "#991b1b", fill: "#dc2626" } },
-  { id: "lip_pearl", slot: "lip", name: "กลอสชมพูมุก", icon: "🫧", price: 25, swatch: "#f9a8d4", lipstick: { color: "#f9a8d4", outline: "#be4b87", fill: "#f472b6" } },
+  { id: "lip_strawberry", slot: "lip", name: "ชมพูสตรอว์เบอร์รี", icon: "🍓", price: 150, swatch: "#ff6b9d", lipstick: { color: "#ff6b9d", outline: "#b83260", fill: "#e64980" } },
+  { id: "lip_coral", slot: "lip", name: "พีชส้มสดใส", icon: "🍊", price: 200, swatch: "#ff8c69", lipstick: { color: "#ff8c69", outline: "#b84a2c", fill: "#f97352" } },
+  { id: "lip_cherry", slot: "lip", name: "แดงเชอร์รี", icon: "🍒", price: 250, swatch: "#ef4444", lipstick: { color: "#ef4444", outline: "#991b1b", fill: "#dc2626" } },
+  { id: "lip_pearl", slot: "lip", name: "กลอสชมพูมุก", icon: "🫧", price: 250, swatch: "#f9a8d4", lipstick: { color: "#f9a8d4", outline: "#be4b87", fill: "#f472b6" } },
 
   // Headwear (head)
   { id: "head_none", slot: "head", name: "ไม่ใส่", icon: "🚫", price: 0 },
-  { id: "big_bow", slot: "head", name: "โบว์ยักษ์สีชมพู", icon: "🎀", price: 15 },
-  { id: "cat_ears", slot: "head", name: "หูแมวน่ารัก", icon: "🐱", price: 20 },
-  { id: "crown", slot: "head", name: "มงกุฎเจ้าหญิง", icon: "👑", price: 25 },
-  { id: "bunny_ears", slot: "head", name: "หูกระต่ายนุ่ม", icon: "🐰", price: 25 },
-  { id: "flower_crown", slot: "head", name: "มงกุฎดอกไม้", icon: "🌸", price: 30 },
-  { id: "witch_hat", slot: "head", name: "หมวกแม่มดคุโรมิ", icon: "🧙‍♀️", price: 40 },
+  { id: "big_bow", slot: "head", name: "โบว์ยักษ์สีชมพู", icon: "🎀", price: 150 },
+  { id: "cat_ears", slot: "head", name: "หูแมวน่ารัก", icon: "🐱", price: 200 },
+  { id: "crown", slot: "head", name: "มงกุฎเจ้าหญิง", icon: "👑", price: 250 },
+  { id: "bunny_ears", slot: "head", name: "หูกระต่ายนุ่ม", icon: "🐰", price: 250 },
+  { id: "flower_crown", slot: "head", name: "มงกุฎดอกไม้", icon: "🌸", price: 300 },
+  { id: "witch_hat", slot: "head", name: "หมวกแม่มดคุโรมิ", icon: "🧙‍♀️", price: 400 },
 
   // Face / Glasses & Cheek Stickers (face)
   { id: "face_none", slot: "face", name: "ไม่ใส่", icon: "🚫", price: 0 },
-  { id: "cheek_hearts", slot: "face", name: "แก้มหัวใจชมพู", icon: "💗", price: 15 },
-  { id: "cheek_stars", slot: "face", name: "แก้มดาววิบวับ", icon: "✨", price: 15 },
-  { id: "heart_glasses", slot: "face", name: "แว่นหัวใจชมพู", icon: "🩷", price: 20 },
-  { id: "star_glasses", slot: "face", name: "แว่นดาวสุดเท่", icon: "⭐", price: 25 },
+  { id: "cheek_hearts", slot: "face", name: "แก้มหัวใจชมพู", icon: "💗", price: 150 },
+  { id: "cheek_stars", slot: "face", name: "แก้มดาววิบวับ", icon: "✨", price: 150 },
+  { id: "heart_glasses", slot: "face", name: "แว่นหัวใจชมพู", icon: "🩷", price: 200 },
+  { id: "star_glasses", slot: "face", name: "แว่นดาวสุดเท่", icon: "⭐", price: 250 },
 
   // Wings & Back Aura (wings)
   { id: "wings_none", slot: "wings", name: "ไม่ใส่", icon: "🚫", price: 0 },
-  { id: "fairy_wings", slot: "wings", name: "ปีกนางฟ้าพาสเทล", icon: "🦋", price: 35 },
-  { id: "kuromi_wings", slot: "wings", name: "ปีกคุโรมิม่วงดำ", icon: "🦇", price: 35 },
-  { id: "angel_wings", slot: "wings", name: "ปีกนางฟ้าสีขาว", icon: "🪽", price: 45 },
-  { id: "rainbow_halo", slot: "wings", name: "รัศมีสายรุ้ง", icon: "🌈", price: 50 },
+  { id: "fairy_wings", slot: "wings", name: "ปีกนางฟ้าพาสเทล", icon: "🦋", price: 350 },
+  { id: "kuromi_wings", slot: "wings", name: "ปีกคุโรมิม่วงดำ", icon: "🦇", price: 350 },
+  { id: "angel_wings", slot: "wings", name: "ปีกนางฟ้าสีขาว", icon: "🪽", price: 450 },
+  { id: "rainbow_halo", slot: "wings", name: "รัศมีสายรุ้ง", icon: "🌈", price: 500 },
 
   // Props & Companions (prop)
   { id: "prop_none", slot: "prop", name: "ไม่ใส่", icon: "🚫", price: 0 },
-  { id: "magic_wand", slot: "prop", name: "คทาเวทมนตร์ดาว", icon: "🪄", price: 20 },
-  { id: "cupcake", slot: "prop", name: "คัพเค้กสายรุ้ง", icon: "🧁", price: 20 },
-  { id: "balloons", slot: "prop", name: "ลูกโป่งหัวใจ", icon: "🎈", price: 25 },
-  { id: "chibi_cat", slot: "prop", name: "น้องแมวลอยได้", icon: "🐈", price: 45 },
+  { id: "magic_wand", slot: "prop", name: "คทาเวทมนตร์ดาว", icon: "🪄", price: 200 },
+  { id: "cupcake", slot: "prop", name: "คัพเค้กสายรุ้ง", icon: "🧁", price: 200 },
+  { id: "balloons", slot: "prop", name: "ลูกโป่งหัวใจ", icon: "🎈", price: 250 },
+  { id: "chibi_cat", slot: "prop", name: "น้องแมวลอยได้", icon: "🐈", price: 450 },
 
   // Backgrounds (bg)
   { id: "bedroom", slot: "bg", name: "ห้องนอนพาสเทล", icon: "🛏️", price: 0 },
-  { id: "sakura", slot: "bg", name: "สวนดอกซากุระ", icon: "🌸", price: 20 },
-  { id: "castle", slot: "bg", name: "ปราสาทเจ้าหญิง", icon: "🏰", price: 30 },
-  { id: "starry", slot: "bg", name: "ท้องฟ้าดวงดาว", icon: "🌙", price: 30 },
-  { id: "beach", slot: "bg", name: "ชายหาดสดใส", icon: "🏖️", price: 35 },
-  { id: "park", slot: "bg", name: "สวนสนุกพาสเทล", icon: "🎡", price: 45 },
+  { id: "sakura", slot: "bg", name: "สวนดอกซากุระ", icon: "🌸", price: 200 },
+  { id: "castle", slot: "bg", name: "ปราสาทเจ้าหญิง", icon: "🏰", price: 300 },
+  { id: "starry", slot: "bg", name: "ท้องฟ้าดวงดาว", icon: "🌙", price: 300 },
+  { id: "beach", slot: "bg", name: "ชายหาดสดใส", icon: "🏖️", price: 350 },
+  { id: "park", slot: "bg", name: "สวนสนุกพาสเทล", icon: "🎡", price: 450 },
 ];
 
 export const CATEGORY_TABS = [
