@@ -422,7 +422,8 @@ def main() -> None:
     torso_im = Image.fromarray(torso_arr, mode="RGBA")
     torso_im.save(body_path)
 
-    # Symmetrical shoulder pivots centered inside deltoid ball
+    # Match the rounded cap rendered by costume-mesh.js.
+    pivot_l = (330, 423)
     pivot_r = (w - pivot_l[0], pivot_l[1])
     print(f"Mankaew shoulder pivots: pivot_l={pivot_l}, pivot_r={pivot_r}")
 
@@ -436,6 +437,7 @@ def main() -> None:
     cfg["armPivotR"] = [round(pivot_r[0] / w, 5), round(pivot_r[1] / h, 5)]
     cfg["legPivotL"] = [0.419, 0.742]
     cfg["legPivotR"] = [0.579, 0.742]
+    cfg["skirtBand"] = [0.41, 0.774]
 
     old_map = {l["id"]: l for l in cfg["layers"]}
     cfg["layers"] = [

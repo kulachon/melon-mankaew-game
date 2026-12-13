@@ -7,102 +7,108 @@
   <link rel="stylesheet" href="game.css" />
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff68c"/><stop offset="1" stop-color="#ffb327"/></linearGradient>
+      <linearGradient id="rose" x2="0" y2="1"><stop stop-color="#ffb5db"/><stop offset="1" stop-color="#f75498"/></linearGradient>
+      <symbol id="star" viewBox="0 0 32 32">
+        <path fill="url(#gold)" stroke="#ed981e" stroke-width="1.6" d="M13 4Q16-1 19 4L22 10 29 11Q33 12 30 16L25 21 26 28Q26 32 22 30L16 27 10 30Q6 32 6 28L7 21 2 16Q-1 12 3 11L10 10Z"/>
+        <path d="M12 13L15.5 6M6 14H9" fill="none" stroke="#fffccc" stroke-linecap="round" stroke-width="2.6"/>
+      </symbol>
+      <symbol id="ribbon" viewBox="0 0 72 64">
+        <path fill="#ed5498" stroke="#ca407f" stroke-width="2" d="M27 27L11 51 22 50 26 60 36 36 47 60 51 49 61 51 46 25Z"/>
+        <path fill="url(#rose)" stroke="#db4380" stroke-width="2.4" d="M36 21Q4-5 4 15Q0 32 7 39Q14 44 35 31Q63 47 66 36Q71 18 65 9Q59 3 36 21Z"/>
+        <path d="M13 16Q16 14 24 19M49 18Q54 14 59 14" fill="none" stroke="#ffe1ef" stroke-linecap="round" stroke-width="4"/>
+        <use href="#star" x="22" y="11" width="28" height="28"/>
+      </symbol>
+      <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor"/><path d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor"/><path d="M17 10L22 15M17 15L22 10"/></symbol>
+      <symbol id="settings" viewBox="0 0 24 24"><path d="M10 2H14L15 5L18 6 21 6 23 10 20 12 21 15 21 18 18 20 15 19 14 22H10L9 19 6 20 3 18 3 15 4 12 1 10 3 6 6 6 9 5Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+      <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M16 16L22 22M7 10H13M10 7V13"/></symbol>
+      <symbol id="wide" viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></symbol>
+      <symbol id="camera" viewBox="0 0 24 24"><path d="M2 9Q2 7 4 7H7L9 4H15L17 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z"/><circle cx="12" cy="13" r="4"/></symbol>
+      <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20M6 9L9 10M15 10L18 9"/></symbol>
+      <symbol id="hanger" viewBox="0 0 24 24"><path d="M9 7A3 3 0 1 1 12 10V12L2 18Q1 20 3 20H21Q23 20 22 18L12 12"/></symbol>
+      <symbol id="gift" viewBox="0 0 40 40"><g stroke="#bc5688" stroke-width="1.6"><rect x="5" y="16" width="30" height="21" rx="4" fill="#ff94bd"/><rect x="3" y="12" width="34" height="9" rx="3" fill="#ffbedc"/><path d="M20 12Q4 11 10 4Q16 0 20 12Q24 0 30 4Q36 11 20 12M16 12H24V37H16Z" fill="#ffdd64"/></g></symbol>
+    </defs>
+  </svg>
   <header class="game-topbar">
     <div class="brand-group">
-      <span class="brand-logo">🎀</span>
-      <div>
-        <h1>แต่งตัวน้องคนเก่ง</h1>
-        <p class="subtitle">เกมคณิตศาสตร์ ป.3–ป.4 สะสมดาวปลดล็อกชุดน่ารัก</p>
-      </div>
+      <svg class="brand-logo"><use href="#ribbon"/></svg>
+      <div><h1>แต่งตัว<span>น้องคนเก่ง</span></h1><p>คณิตศาสตร์ ป.3 – ป.4</p></div>
     </div>
-
     <nav class="mode-tabs" aria-label="โหมดเกม">
-      <button id="tab-quiz" class="mode-tab active" type="button">✏️ ทำแบบฝึกหัด</button>
-      <button id="tab-wardrobe" class="mode-tab" type="button">👗 ห้องแต่งตัว</button>
+      <button id="tab-quiz" class="mode-tab active"><svg class="ico"><use href="#book"/></svg>เล่นคณิต</button>
+      <button id="tab-wardrobe" class="mode-tab"><svg class="ico"><use href="#hanger"/></svg>ห้องแต่งตัว</button>
     </nav>
-
     <div class="topbar-right">
-      <div class="char-pills" role="group" aria-label="เลือกตัวละคร">
-        <button class="char-pill active" data-char="kuromi" type="button">🖤 น้องเมล่อน</button>
-        <button class="char-pill" data-char="floral" type="button">🌸 น้องมันแกว</button>
-      </div>
-      <div class="star-pill" title="ดาวสะสม">
-        <span>⭐</span>
-        <strong id="star-count">30</strong>
-        <span>ดาว</span>
-      </div>
-      <button id="btn-sound" class="icon-btn" title="เปิด/ปิดเสียง" type="button">🔊</button>
-      <a href="index.html" class="studio-link" title="กลับไปหน้าสตูดิโอ">⚙️ สตูดิโอ</a>
+      <div class="star-pill" title="ดาวสะสม"><svg class="star"><use href="#star"/></svg><strong id="star-count">30</strong> ดาว</div>
+      <button id="btn-sound" class="icon-btn" title="เปิดหรือปิดเสียง"><svg class="ico"><use href="#speaker"/></svg></button>
+      <a href="index.html" class="icon-btn studio-link" title="สตูดิโอตัวละคร"><svg class="ico"><use href="#settings"/></svg></a>
     </div>
   </header>
-
   <main class="game-main">
-    <!-- Left Stage: Animated Character + Illustrated Scene + Accessories -->
-    <section id="stage" class="stage-card">
-      <canvas id="bg-canvas"></canvas>
-      <canvas id="back-acc-canvas"></canvas>
-      <canvas id="gl-canvas"></canvas>
-      <canvas id="front-acc-canvas"></canvas>
-
-      <div id="speech-bubble" class="speech-bubble">
-        สวัสดีค่า! น้องเมล่อนพร้อมแล้ว มาทำเลขเก็บดาวไปแต่งตัวกันเถอะ ⭐
+    <section class="stage-card">
+      <div id="stage">
+        <canvas id="bg-canvas"></canvas>
+        <canvas id="back-acc-canvas"></canvas>
+        <canvas id="gl-canvas"></canvas>
+        <canvas id="front-acc-canvas"></canvas>
+        <div class="stage-tools">
+          <div class="char-pills" role="group" aria-label="เลือกตัวละคร">
+            <button class="char-pill active" data-char="kuromi"><canvas class="portrait"></canvas>เมล่อน</button>
+            <button class="char-pill" data-char="floral"><canvas class="portrait"></canvas>มันแกว</button>
+          </div>
+          <button id="btn-zoom-face" class="icon-btn" title="ซูมหน้า"><svg class="ico"><use href="#lens"/></svg></button>
+          <button id="btn-photo" class="icon-btn" title="ถ่ายรูปเก็บไว้"><svg class="ico"><use href="#camera"/></svg></button>
+        </div>
+        <div id="speech-bubble" class="speech-bubble" role="status">มาเก็บดาวด้วยกันนะ!</div>
+        <div id="stage-loading"><div class="loader-spin"></div><p>กำลังเตรียมห้องแต่งตัว…</p></div>
       </div>
-
-      <div id="stage-loading" class="stage-loading">
-        <div class="loader-spin"></div>
-        <p>กำลังพาน้องมาที่เวที…</p>
-      </div>
-
       <div class="stage-actions">
-        <button class="pose-chip" data-pose="wave" type="button">👋 ทักทาย</button>
-        <button class="pose-chip" data-pose="cheer" type="button">🎉 ดีใจ</button>
-        <button class="pose-chip" data-pose="dance" type="button">💃 เต้น</button>
-        <button class="pose-chip" data-pose="bow" type="button">🎀 โค้ง</button>
-        <button id="btn-zoom-face" class="pose-chip" type="button">🔍 ซูมหน้า</button>
-        <button id="btn-photo" class="pose-chip photo-chip" type="button">📸 ถ่ายรูปเก็บไว้!</button>
+        <button class="pose-chip" data-pose="wave"><span>👋</span> ทักทาย</button>
+        <button class="pose-chip" data-pose="cheer"><span>🎉</span> ดีใจ</button>
+        <button class="pose-chip" data-pose="dance"><span>🎵</span> เต้น</button>
+        <button class="pose-chip" data-pose="bow"><svg class="bow"><use href="#ribbon"/></svg> โค้ง</button>
       </div>
     </section>
-
-    <!-- Right Panel: Quiz Mode OR Wardrobe Mode -->
     <section class="activity-card">
-      <!-- QUIZ PANEL -->
       <div id="panel-quiz" class="panel-view">
-        <div class="filter-row">
-          <div class="pill-group" id="topic-pills">
-            <button class="filter-pill active" data-topic="mix" type="button">🌈 รวมมิตร</button>
-            <button class="filter-pill" data-topic="add" type="button">➕ บวก</button>
-            <button class="filter-pill" data-topic="sub" type="button">➖ ลบ</button>
-            <button class="filter-pill" data-topic="mul" type="button">✖️ คูณ</button>
-            <button class="filter-pill" data-topic="div" type="button">➗ หาร</button>
-          </div>
-          <div class="pill-group" id="level-pills">
-            <button class="filter-pill active" data-level="1" type="button">⭐ ป.3 (ง่าย)</button>
-            <button class="filter-pill" data-level="2" type="button">⭐⭐ ป.3–4 (กลาง)</button>
-            <button class="filter-pill" data-level="3" type="button">⭐⭐⭐ ป.4 (ท้าทาย)</button>
-          </div>
+        <div class="quiz-title">
+          <h2><svg class="star"><use href="#star"/></svg><span id="quiz-name">ภารกิจเก็บดาว</span></h2>
+          <button type="button" id="bank-open" aria-haspopup="dialog"><svg class="ico"><use href="#book"/></svg>คลังข้อสอบ</button>
+          <label class="level-select">
+            <select id="level-pills" aria-label="ระดับความยาก">
+              <option value="1">ป.3 · ง่าย</option>
+              <option value="2">ป.3–4 · ปานกลาง</option>
+              <option value="3">ป.4 · ท้าทาย</option>
+            </select>
+          </label>
         </div>
-
+        <div class="pill-group" id="topic-pills">
+          <button class="filter-pill active" data-topic="mix"><b>✦</b> รวม</button>
+          <button class="filter-pill" data-topic="add"><b>+</b> บวก</button>
+          <button class="filter-pill" data-topic="sub"><b>−</b> ลบ</button>
+          <button class="filter-pill" data-topic="mul"><b>×</b> คูณ</button>
+          <button class="filter-pill" data-topic="div"><b>÷</b> หาร</button>
+        </div>
         <div class="progress-bar-row">
+          <span id="q-number">ข้อที่ 1 / 5</span>
           <div id="round-stars" class="round-stars"></div>
-          <span id="combo-badge" class="combo-badge hidden">🔥 คอมโบ x2!</span>
+          <svg class="gift-icon"><use href="#gift"/></svg>
+          <span id="combo-badge" class="combo-badge hidden"></span>
         </div>
-
         <div id="question-box" class="question-box">
-          <div class="q-meta">
-            <span id="q-number">ข้อที่ 1 / 5</span>
-            <span id="q-reward">+10 ⭐</span>
-          </div>
-          <div id="q-prompt" class="q-prompt">24 + 18 = ?</div>
-          <div id="q-feedback" class="q-feedback"></div>
+          <span id="q-reward"></span>
+          <div id="q-prompt" class="q-prompt" aria-live="polite"></div>
+          <div id="q-feedback" class="q-feedback" role="status"></div>
         </div>
-
         <div id="choices-grid" class="choices-grid"></div>
-
         <!-- Victory Card (shown at 5/5) -->
         <div id="victory-box" class="victory-box hidden">
           <div class="victory-emoji">🎉</div>
           <h2>เก่งมากเลย! ผ่านด่านครบ 5 ข้อแล้ว!</h2>
-          <p id="victory-summary" class="victory-summary">ตอบถูก 5/5 ข้อ ได้รับ +50 ⭐</p>
+          <p id="victory-summary" class="victory-summary"></p>
           <div class="victory-actions">
             <button id="btn-open-gift" class="gift-btn" type="button">🎁 กดเปิดกล่องของขวัญ!</button>
             <p id="gift-result" class="gift-result hidden"></p>
@@ -139,6 +145,45 @@
     </section>
   </main>
 
+  <dialog id="bank-dialog" aria-labelledby="bank-title">
+    <div class="bank-heading">
+      <h2 id="bank-title"><svg class="ico"><use href="#book"/></svg>คลังข้อสอบ</h2>
+      <button id="bank-close" aria-label="ปิดคลังข้อสอบ" autofocus>×</button>
+    </div>
+    <div class="bank-body">
+      <div class="bank-picker">
+        <select id="bank-group" aria-label="เลือกชุดข้อสอบ"></select>
+        <button class="bank-primary" id="bank-play">▶ เล่นชุดนี้</button>
+      </div>
+      <p id="bank-count"></p>
+      <div class="bank-actions">
+        <button id="bank-new">＋ เพิ่มข้อสอบ</button>
+        <button id="bank-import">นำเข้า CSV</button>
+        <button id="bank-template">ไฟล์ตัวอย่าง</button>
+        <button id="bank-export">ส่งออกทุกชุด</button>
+        <input type="file" accept=".csv,text/csv" id="bank-file" hidden>
+      </div>
+      <p id="bank-status" role="status"></p>
+      <form id="bank-form" hidden>
+        <label>ชื่อชุด<input name="group" maxlength="40" placeholder="เช่น ภาษาอังกฤษ ป.3" required></label>
+        <label>ระดับ<select name="level">
+          <option value="1">ง่าย · 2 ดาว</option><option value="2">กลาง · 3 ดาว</option><option value="3">ท้าทาย · 4 ดาว</option>
+        </select></label>
+        <label class="bank-wide">คำถาม<textarea name="prompt" maxlength="240" rows="2" placeholder="พิมพ์โจทย์ได้ทุกวิชา" required></textarea></label>
+        <label class="bank-answer">คำตอบที่ถูก<input name="answer" maxlength="60" required></label>
+        <label>ตัวเลือกผิด 1<input name="wrong1" maxlength="60" required></label>
+        <label>ตัวเลือกผิด 2<input name="wrong2" maxlength="60" required></label>
+        <label>ตัวเลือกผิด 3<input name="wrong3" maxlength="60" required></label>
+        <div class="bank-wide bank-actions">
+          <button id="bank-save" class="bank-primary" type="submit">บันทึกข้อสอบ</button>
+          <button id="bank-cancel" type="button" hidden>ยกเลิก</button>
+        </div>
+      </form>
+      <div id="bank-list"></div>
+      <button id="bank-more" hidden>แสดงเพิ่ม</button>
+      <p class="bank-help">เปลี่ยนชื่อชุดเมื่อเพิ่มข้อเพื่อสร้างชุดใหม่ เกมจะสลับตำแหน่งคำตอบให้เอง<br>คลังเก็บในเบราว์เซอร์นี้ กด “ส่งออกทุกชุด” เพื่อสำรองหรือย้ายเครื่อง</p>
+    </div>
+  </dialog>
   <script type="module" src="game.js"></script>
 </body>
 </html>

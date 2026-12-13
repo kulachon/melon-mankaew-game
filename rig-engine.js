@@ -1,3 +1,10 @@
+import { imageURL } from "./resources.js";
+import { costumeSurface } from "./costume-mesh.js";
+
+const smooth = t => {
+  t = Math.max(0, Math.min(1, t));
+  return t * t * (3 - 2 * t);
+};
 // WebGL2 2D Mesh Deformation + 2.5D Live2D-Style Physics Engine
 
 export class RigEngine {
@@ -9,7 +16,7 @@ export class RigEngine {
 
     this.gl = glCanvas.getContext("webgl2", {
       alpha: true,
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
       preserveDrawingBuffer: true,
       antialias: true,
     });
@@ -99,7 +106,7 @@ export class RigEngine {
     `;
 
     const fsSource = `#version 300 es
-      precision mediump float;
+      precision highp float;
       in vec2 v_uv;
       uniform sampler2D u_tex;
       uniform int u_recolorMode;
@@ -109,11 +116,12 @@ export class RigEngine {
       uniform float u_time;
       out vec4 outColor;
       void main() {
-        vec4 c = texture(u_tex, v_uv);
+        vec4 c = texture(u_tex, v_uv, -0.55);
         if (c.a < 0.01) {
-          outColor = c;
+          outColor = vec4(0.0);
           return;
         }
+        c.rgb /= c.a;
         float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
         if (u_recolorMode == 1 && u_tintStrength > 0.001) {
           // Hair recolor: preserve dark ink outlines & specular highlights
@@ -133,7 +141,9 @@ export class RigEngine {
             if (u_sparkle > 0.01) {
               vec2 cell = floor(v_uv * 48.0);
               float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-              float tw = step(0.92, rnd) * (0.5 + 0.5 * sin(u_time * 4.5 + rnd * 20.0));
+              vec2 d = abs(fract(v_uv * 48.0) - .5);
+              float star = 1.0 - smoothstep(.12, .43, max(d.x,d.y) + min(d.x,d.y) * 3.2);
+              float tw = star * step(0.80, rnd) * (0.5 + 0.5 * sin(u_time * 4.5 + rnd * 20.0));
               tinted += vec3(1.0, 0.95, 1.0) * tw * u_sparkle * 0.55 * inkMask;
             }
             outColor = vec4(tinted, c.a);
@@ -175,21 +185,24 @@ export class RigEngine {
     this.uSparkle = gl.getUniformLocation(prog, "u_sparkle");
     this.uTime = gl.getUniformLocation(prog, "u_time");
 
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
   async switchConfig(newConfig) {
     const gl = this.gl;
     for (const layer of this.layers) {
       if (layer.mesh?.vao) gl.deleteVertexArray(layer.mesh.vao);
-      if (layer.mesh?.posBuf) gl.deleteBuffer(layer.mesh.posBuf);
+      for (const buf of [layer.mesh.posBuf, layer.mesh.uvBuf, layer.mesh.idxBuf]) gl.deleteBuffer(buf);
       const tex = this.textures.get(layer.id);
-      if (tex && tex !== this.faceTexture) gl.deleteTexture(tex);
+      if (tex && tex !== this.faceTexture && layer.id !== "body_base") gl.deleteTexture(tex);
     }
     this.layers = [];
     this.textures.clear();
+    for (const tex of this.outfitCache.values()) gl.deleteTexture(tex);
     this.outfitCache.clear();
+    this.pendingOutfit = null;
     this.config = newConfig;
     await this.loadAssets();
   }
@@ -199,6 +212,7 @@ export class RigEngine {
     if (!bodyLayer) return;
     const targetUrl = url || bodyLayer.file;
     if (!targetUrl) return;
+    this.pendingOutfit = targetUrl;
     if (this.outfitCache.has(targetUrl)) {
       this.textures.set("body_base", this.outfitCache.get(targetUrl));
       return;
@@ -207,9 +221,10 @@ export class RigEngine {
       const im = new Image();
       im.onload = () => resolve(im);
       im.onerror = () => reject(new Error(`Failed to load outfit ${targetUrl}`));
-      im.src = targetUrl;
+      im.src = imageURL(targetUrl);
     });
-    const tex = this._createTexture(img);
+    if (targetUrl !== this.pendingOutfit || !this.layers.includes(bodyLayer)) return;
+    const tex = this.outfitCache.get(targetUrl) || this._createTexture(costumeSurface("body_base", img, this.melon, targetUrl));
     this.outfitCache.set(targetUrl, tex);
     this.textures.set("body_base", tex);
   }
@@ -220,7 +235,7 @@ export class RigEngine {
         const img = new Image();
         img.onload = () => resolve(img);
         img.onerror = () => reject(new Error(`Failed to load ${src}`));
-        img.src = src;
+        img.src = imageURL(src);
       });
 
     const bp = this.config.basePath || "assets/parts";
@@ -245,15 +260,19 @@ export class RigEngine {
     if (!this.shadowTexture) this.shadowTexture = this._createTexture(this.shadowCanvas);
     if (!this.shadowMesh) this.shadowMesh = this._buildQuadMesh();
 
-    for (const layerCfg of this.config.layers) {
+    this.melon = this.config.height === 1152;
+    const original = this.melon ? null : await loadImg(bp + "/_body_full_unsplit_backup.png");
+    const images = await Promise.all(this.config.layers.map(l => l.file && loadImg(l.file)));
+    for (const [index, layerCfg] of this.config.layers.entries()) {
       let tex = this.faceTexture;
       if (layerCfg.file) {
-        const img = await loadImg(layerCfg.file);
-        tex = this._createTexture(img);
+        const surface = costumeSurface(layerCfg.id, images[index], this.melon, layerCfg.file, original);
+        tex = this._createTexture(surface);
+        if (layerCfg.id === "body_base") this.outfitCache.set(layerCfg.file, tex);
       }
       this.textures.set(layerCfg.id, tex);
-      const rows = layerCfg.id === "body_base" ? 24 : layerCfg.id.startsWith("arm_") ? 20 : layerCfg.id.startsWith("leg_") ? 16 : this.rows;
-      const cols = layerCfg.id.startsWith("arm_") ? 14 : layerCfg.id.startsWith("leg_") ? 12 : this.cols;
+      const rows = layerCfg.id === "body_base" ? 40 : layerCfg.id.startsWith("arm_") ? 46 : layerCfg.id.startsWith("leg_") ? 30 : this.rows;
+      const cols = layerCfg.id.startsWith("arm_") ? 24 : layerCfg.id.startsWith("leg_") ? 14 : layerCfg.id === "body_base" ? 32 : this.cols;
       this.layers.push({
         ...layerCfg,
         visible: true,
@@ -271,6 +290,8 @@ export class RigEngine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return tex;
   }
 
@@ -303,7 +324,7 @@ export class RigEngine {
     const gl = this.gl;
     const [bx0, by0, bx1, by1] = layerCfg.bbox;
     // Slight padding around bbox so deformation never clips edges
-    const pad = 0.015;
+    const pad = layerCfg.id === "body_base" ? 0.045 : layerCfg.id.startsWith("arm_") ? 0.025 : 0.015;
     const x0 = Math.max(0, bx0 - pad);
     const y0 = Math.max(0, by0 - pad);
     const x1 = Math.min(1, bx1 + pad);
@@ -390,7 +411,7 @@ export class RigEngine {
       defY,
       positions,
       indices: new Uint16Array(indices),
-      vao,
+      vao, uvBuf, idxBuf,
       posBuf,
     };
   }
@@ -654,7 +675,7 @@ export class RigEngine {
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       if (open < 0.08) {
-        ctx.lineWidth = lip ? 3.4 : 2.4;
+        ctx.lineWidth = lip ? 5.4 : 4.6;
         const curve = form * 7.5;
         ctx.beginPath();
         ctx.moveTo(mx - mw, my - curve * 0.3);
@@ -662,9 +683,9 @@ export class RigEngine {
         ctx.stroke();
       } else {
         const mouthW = mw * (form < -0.25 ? 0.55 : 0.95);
-        const mouthH = Math.max(4, open * 22);
+        const mouthH = Math.max(9, open * 70);
         ctx.fillStyle = lip ? lip.fill : "#b84a5a";
-        ctx.lineWidth = lip ? 3.2 : 2.2;
+        ctx.lineWidth = lip ? 5.2 : 4.6;
         ctx.beginPath();
         if (form < -0.25) {
           ctx.ellipse(mx, my + mouthH * 0.22, mouthW, mouthH * 0.62, 0, 0, Math.PI * 2);
@@ -698,6 +719,7 @@ export class RigEngine {
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.faceTexture);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.faceCanvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
   }
 
   _deformLayer(layer, params) {
@@ -726,57 +748,60 @@ export class RigEngine {
     const isHair = layer.id === "bangs_hair" || layer.id === "back_hair";
     const isHat = layer.id === "hat_fascinator";
 
+    const left = isArmL || isLegL;
+    const sign = left ? 1 : -1;
+    const height = this.config.height;
+    const [skirtTop, hem] = this.config.skirtBand || [0.41, 0.774];
+    const [ax, ay] = left ? this.config.armPivotL : this.config.armPivotR;
+    const [hipX, hipY] = left ? this.config.legPivotL : this.config.legPivotR;
+    const [ex, ey] = this.config.elbow || (this.melon ? [260, 550] : [301, 576]);
+    const elbowX = left ? ex : this.config.width - ex;
+    const shoulder = sign * (left ? params.armAngleL || 0 : params.armAngleR || 0) * Math.PI / 180;
+    const flex = sign * (left ? params.armBendL || 0 : params.armBendR || 0) * 0.84;
+    const leg = (left ? params.legAngleL || 0 : params.legAngleR || 0) * Math.PI / 180;
+    const lift = left ? params.legLiftL || 0 : params.legLiftR || 0;
+    const torsoAt = y => Math.pow(Math.min(1, Math.max(0, (feetY-y)/(feetY-.25))), 1.35);
+    const bob = breathLift + bowDip;
+    const drift = (x, weight) => (bx + (x-.5) * params.breath * .003) * weight;
+    const shoulderWeight = torsoAt(ay);
+
     for (let i = 0; i < numVerts; i++) {
       let x = restX[i];
       let y = restY[i];
 
       if (isBody) {
-        const groundWeight = Math.max(0, Math.min(1, (feetY - y) / Math.max(feetY - 0.25, 0.1)));
-        const torsoWeight = Math.pow(groundWeight, 1.35);
-        const [skirtTop, skirtBot] = this.config.skirtBand || [0.38, 0.78];
-        const skirtSpan = Math.max(skirtBot - skirtTop, 0.05);
-        const skirtWeight =
-          y >= skirtTop && y <= skirtBot
-            ? Math.sin(((y - skirtTop) / skirtSpan) * Math.PI) * 0.95
-            : 0;
-        const breathExpand = torsoWeight * params.breath * 0.003;
-        x += (x - 0.5) * breathExpand + bx * torsoWeight + this.physics.skirtX * skirtWeight;
-        y += breathLift * torsoWeight + bowDip * torsoWeight;
+        const weight = torsoAt(y);
+        // A small amount of fabric follows the upper arm near the cuff.
+        const side = x < .5 ? 1 : -1;
+        const [px, py] = side > 0 ? this.config.armPivotL : this.config.armPivotR;
+        const angle = (side > 0 ? params.armAngleL : params.armAngleR) || 0;
+        const sleeve = smooth((Math.abs(x-.5) - (this.melon ? .112 : .096)) / .06)
+          * smooth((y-py)*height/80 + 1) * smooth(1 - (y-py)*height/75);
+        const sway = smooth((y-skirtTop)/(hem-skirtTop));
+        x += drift(x, weight) + this.physics.skirtX * sway * .68;
+        y += bob * weight + side*(x-px)*aspect * angle * .005 * sleeve;
       } else if (isArmL || isArmR) {
-        const [apx, apy] = isArmL ? (this.config.armPivotL || [0.365, 0.326]) : (this.config.armPivotR || [0.634, 0.333]);
-        const groundWeight = Math.max(0, Math.min(1, (feetY - apy) / Math.max(feetY - 0.25, 0.1)));
-        const torsoWeight = Math.pow(groundWeight, 1.35);
-        const dxTorso = bx * torsoWeight + (apx - 0.5) * torsoWeight * params.breath * 0.003;
-        const dyTorso = breathLift * torsoWeight + bowDip * torsoWeight;
-
-        const baseAngle = isArmL ? (params.armAngleL || 0) : -(params.armAngleR || 0);
-        const bendVal = isArmL ? (params.armBendL || 0) : -(params.armBendR || 0);
-        const armLen = this.config.armLen || 0.28;
-        const distFromShoulder = Math.hypot((x - apx) * aspect, y - apy);
-        const tArm = Math.max(0, Math.min(1, distFromShoulder / armLen));
-        const rad = ((baseAngle * Math.PI) / 180) + bendVal * 0.20 * Math.pow(tArm, 1.65);
-        const ca = Math.cos(rad);
-        const sa = Math.sin(rad);
-
-        const dx = (x - apx) * aspect;
-        const dy = y - apy;
-        const rx = dx * ca - dy * sa;
-        const ry = dx * sa + dy * ca;
-        x = apx + rx / aspect + dxTorso;
-        y = apy + ry + dyTorso;
+        // Bend at the elbow first, then rotate the chain in pixel space.
+        // The weight ramp keeps the upper cap tucked under the moving sleeve.
+        const u = x * this.config.width, v = y * height;
+        const joint = (v-ey)*.9 - sign*(u-elbowX)*.4;
+        const bend = flex * smooth(.5 + joint/100);
+        const dx = (u-elbowX)*Math.cos(bend) - (v-ey)*Math.sin(bend) + elbowX - ax*this.config.width;
+        const dy = (u-elbowX)*Math.sin(bend) + (v-ey)*Math.cos(bend) + ey - ay*height;
+        // Shoulder weight must use the rest pose. A lifted hand can pass
+        // above the elbow and must never inherit the shoulder's pin weight.
+        const turn = shoulder * smooth((v - ay*height + 24)/48);
+        x = ax + (dx*Math.cos(turn)-dy*Math.sin(turn))/this.config.width + drift(ax, shoulderWeight);
+        y = ay + (dx*Math.sin(turn)+dy*Math.cos(turn))/height + bob*shoulderWeight;
       } else if (isLegL || isLegR) {
-        const [lpx, lpy] = isLegL ? (this.config.legPivotL || [0.419, 0.742]) : (this.config.legPivotR || [0.579, 0.742]);
-        const legDeg = isLegL ? (params.legAngleL || 0) : (params.legAngleR || 0);
-        const legLift = isLegL ? (params.legLiftL || 0) : (params.legLiftR || 0);
-        const rad = (legDeg * Math.PI) / 180;
-        const ca = Math.cos(rad);
-        const sa = Math.sin(rad);
-        const dx = (x - lpx) * aspect;
-        const dy = y - lpy;
-        const rx = dx * ca - dy * sa;
-        const ry = dx * sa + dy * ca;
-        x = lpx + rx / aspect;
-        y = lpy + ry - legLift;
+        // Share the skirt's displacement down through the hem. Keep the
+        // supporting foot planted while the other foot swings and lifts.
+        const lower = smooth((y-hem)/(feetY-hem));
+        const swing = smooth((y-hem+.032)/.071);
+        const dx = (x-hipX)*aspect, dy = y-Math.max(hipY,hem-.006);
+        const slide = drift(x,torsoAt(y)) + this.physics.skirtX*.68*(1-lower);
+        x += slide + ((Math.cos(leg)-1)*dx - Math.sin(leg)*dy)*swing/aspect;
+        y += bob*torsoAt(y) + ((Math.cos(leg)-1)*dy + Math.sin(leg)*dx)*swing - lift*lower;
       } else {
         // Head-attached layers: rotate around headPivot + 2.5D depth parallax
         const dx = (x - pivotX) * aspect;
@@ -820,7 +845,7 @@ export class RigEngine {
 
   render(params) {
     const gl = this.gl;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(2,window.devicePixelRatio || 1);
     const cw = Math.floor(this.glCanvas.clientWidth * dpr);
     const ch = Math.floor(this.glCanvas.clientHeight * dpr);
 
@@ -835,10 +860,12 @@ export class RigEngine {
 
     // Compute model fit scale & offset in canvas pixels
     const modelAspect = this.config.width / this.config.height;
-    const baseH = ch * 0.94 * this.zoom;
+    const fit = Math.min(ch * (this.fitHeight || .94), cw / (modelAspect * .98));
+    const baseH = fit * this.zoom;
     const baseW = baseH * modelAspect;
     const offX = (cw - baseW) * 0.5 + this.panX * dpr;
-    const offY = (ch - baseH) * 0.5 + this.panY * dpr;
+    const focus = this.focusFace ? (0.5 - (this.config.headBBox[1] + this.config.headBBox[3]) / 2) * baseH - ch*.04 : 0;
+    const offY = (ch - baseH) * 0.5 + this.panY * dpr + (this.stageShift || 0) * ch + focus;
     this.lastView = { cw, ch, dpr, baseW, baseH, offX, offY };
 
     gl.viewport(0, 0, cw, ch);
@@ -918,7 +945,7 @@ export class RigEngine {
     if (this.showMesh) {
       ctx.save();
       ctx.lineWidth = Math.max(1, dpr * 0.75);
-      const meshLayers = new Set(["body_base", "arm_l", "arm_r", "face_base", "bangs_hair", "hat_fascinator"]);
+      const meshLayers = new Set(["body_base", "leg_l", "leg_r", "arm_l", "arm_r", "face_base", "bangs_hair", "hat_fascinator"]);
       for (const layer of this.layers) {
         if (!layer.visible || !meshLayers.has(layer.id)) continue;
         const m = layer.mesh;

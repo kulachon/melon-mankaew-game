@@ -1,3 +1,4 @@
+import { imageURL } from "./resources.js";
 // Illustrated Pastel Scenes + Live-Tracked Dress-Up Accessories & Confetti
 
 export const WARDROBE_ITEMS = [
@@ -116,207 +117,43 @@ function drawHeartPath(ctx, cx, cy, size) {
   ctx.closePath();
 }
 
-function drawCloud(ctx, cx, cy, scale, alpha = 0.85) {
-  ctx.save();
-  ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 28 * scale, 0, Math.PI * 2);
-  ctx.arc(cx - 26 * scale, cy + 8 * scale, 20 * scale, 0, Math.PI * 2);
-  ctx.arc(cx + 26 * scale, cy + 8 * scale, 22 * scale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
+const sceneAtlas = new Image();
+sceneAtlas.src = imageURL("assets/scenes.png");
+const sceneNames = ["bedroom","sakura","castle","starry","beach","park"];
+const backdrop = document.createElement("canvas");
+let cachedScene = "";
 
 export function renderScene(ctx, w, h, bgId, time) {
-  ctx.clearRect(0, 0, w, h);
-
-  if (bgId === "sakura") {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#ffe4f2");
-    g.addColorStop(0.65, "#fff5fa");
-    g.addColorStop(1, "#d9f5d6");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    drawCloud(ctx, ((time * 12) % (w + 160)) - 80, h * 0.16, 1.1);
-    drawCloud(ctx, ((time * 8 + w * 0.5) % (w + 160)) - 80, h * 0.25, 0.85);
-
-    // Soft pastel hill
-    ctx.fillStyle = "#b8ebb8";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, h * 0.98, w * 0.72, h * 0.16, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Falling sakura petals
-    ctx.fillStyle = "rgba(255, 155, 195, 0.85)";
-    for (let i = 0; i < 18; i++) {
-      const px = ((i * 97 + time * (26 + (i % 4) * 7) + Math.sin(time * 1.4 + i) * 28) % (w + 40)) - 20;
-      const py = ((i * 73 + time * (38 + (i % 3) * 10)) % (h + 40)) - 20;
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(time * 1.2 + i);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 7, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  } else if (bgId === "castle") {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#cce6ff");
-    g.addColorStop(0.62, "#f2e8ff");
-    g.addColorStop(1, "#c8f0d8");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    drawCloud(ctx, w * 0.2 + Math.sin(time * 0.3) * 14, h * 0.15, 1.15);
-    drawCloud(ctx, w * 0.78 - Math.sin(time * 0.25) * 14, h * 0.22, 0.9);
-
-    // Fairytale castle silhouette in background
-    ctx.save();
-    ctx.fillStyle = "rgba(248, 224, 255, 0.9)";
-    ctx.strokeStyle = "rgba(186, 146, 220, 0.6)";
-    ctx.lineWidth = 2;
-    const baseY = h * 0.82;
-    ctx.fillRect(w * 0.3, baseY - 120, w * 0.4, 120);
-    for (const tx of [0.28, 0.48, 0.68]) {
-      const tw = w * 0.08;
-      const th = tx === 0.48 ? 190 : 145;
-      ctx.fillRect(w * tx, baseY - th, tw, th);
-      ctx.fillStyle = "#f48fb1";
-      ctx.beginPath();
-      ctx.moveTo(w * tx - 6, baseY - th);
-      ctx.lineTo(w * tx + tw * 0.5, baseY - th - 48);
-      ctx.lineTo(w * tx + tw + 6, baseY - th);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "rgba(248, 224, 255, 0.9)";
-    }
-    ctx.restore();
-
-    ctx.fillStyle = "#b5e6c5";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, h * 0.97, w * 0.75, h * 0.17, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (bgId === "starry") {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#1d1a42");
-    g.addColorStop(0.6, "#3a2d6b");
-    g.addColorStop(1, "#60438c");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    // Crescent moon
-    ctx.save();
-    ctx.fillStyle = "#fff1a8";
-    ctx.beginPath();
-    ctx.arc(w * 0.82, h * 0.16, 36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#241f4e";
-    ctx.beginPath();
-    ctx.arc(w * 0.82 + 12, h * 0.16 - 8, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Twinkling stars
-    for (let i = 0; i < 28; i++) {
-      const sx = ((i * 139) % (w - 40)) + 20;
-      const sy = ((i * 89) % (h * 0.72)) + 20;
-      const tw = 0.45 + 0.55 * Math.sin(time * 2.5 + i * 1.3);
-      ctx.fillStyle = `rgba(255, 244, 180, ${tw})`;
-      drawStarPath(ctx, sx, sy, 4, 4 + (i % 3) * 2, 1.8);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, h * 0.95, w * 0.68, h * 0.14, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (bgId === "beach") {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#9ee6ff");
-    g.addColorStop(0.55, "#dff7ff");
-    g.addColorStop(0.76, "#7ce0f5");
-    g.addColorStop(0.82, "#ffe8b3");
-    g.addColorStop(1, "#ffd994");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    // Smiling pastel sun
-    ctx.fillStyle = "#ffe066";
-    ctx.beginPath();
-    ctx.arc(w * 0.18, h * 0.15, 34, 0, Math.PI * 2);
-    ctx.fill();
-    drawCloud(ctx, w * 0.65 + Math.sin(time * 0.4) * 12, h * 0.18, 1.0);
-
-    // Gentle ocean wave line
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += 16) {
-      const wy = h * 0.76 + Math.sin(x * 0.03 + time * 2.5) * 4;
-      if (x === 0) ctx.moveTo(x, wy);
-      else ctx.lineTo(x, wy);
-    }
-    ctx.stroke();
-  } else if (bgId === "park") {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#bfe8ff");
-    g.addColorStop(0.65, "#fff2fa");
-    g.addColorStop(1, "#c7f5c4");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    // Pastel Ferris Wheel
-    const fx = w * 0.78;
-    const fy = h * 0.42;
-    const fr = Math.min(w, h) * 0.22;
-    ctx.save();
-    ctx.strokeStyle = "rgba(244, 143, 177, 0.7)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
-    ctx.stroke();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + time * 0.25;
-      const gx = fx + Math.cos(a) * fr;
-      const gy = fy + Math.sin(a) * fr;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(gx, gy);
-      ctx.stroke();
-      ctx.fillStyle = ["#ff9ebb", "#ffd166", "#9bf6ff", "#caffbf"][i % 4];
-      ctx.beginPath();
-      ctx.arc(gx, gy + 6, 8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    ctx.fillStyle = "#b8ebb8";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, h * 0.97, w * 0.75, h * 0.17, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Default: Pastel Bedroom
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#fdf0f7");
-    g.addColorStop(0.74, "#f4e8ff");
-    g.addColorStop(0.75, "#f7dcc8");
-    g.addColorStop(1, "#eed0b8");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    // Pastel wallpaper stripes
-    ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-    for (let x = 24; x < w; x += 48) {
-      ctx.fillRect(x, 0, 16, h * 0.74);
-    }
-
-    // Soft pastel rug
-    ctx.fillStyle = "rgba(244, 143, 177, 0.26)";
-    ctx.beginPath();
-    ctx.ellipse(w * 0.5, h * 0.87, w * 0.36, h * 0.06, 0, 0, Math.PI * 2);
+  if (!w || !h || !sceneAtlas.naturalWidth) return;
+  const index = Math.max(0, sceneNames.indexOf(bgId));
+  if (backdrop.width !== w || backdrop.height !== h || cachedScene !== bgId) {
+    backdrop.width = w;
+    backdrop.height = h;
+    cachedScene = bgId;
+    const bg = backdrop.getContext("2d");
+    const sw = Math.min(506,506*w/h), sh = Math.min(506,506*h/w);
+    bg.imageSmoothingQuality = "high";
+    bg.drawImage(sceneAtlas, index%3*512+(512-sw)/2, Math.floor(index/3)*512+3+(506-sh)*.78, sw, sh, 0,0,w,h);
+    const light = bg.createRadialGradient(w/2,h*.45,0,w/2,h*.5,h*.7);
+    light.addColorStop(0, bgId==="starry" ? "#d2caff40" : "#fffdf5a8");
+    light.addColorStop(.65,"#fff5f828");
+    light.addColorStop(1,"#79367736");
+    bg.fillStyle = light;
+    bg.fillRect(0,0,w,h);
+  }
+  ctx.drawImage(backdrop,0,0);
+  ctx.save();
+  for(let j=1; j<=27; j++) {
+    const x = ((j*.618)%1 + Math.sin(time*.47+j)*.018)*w;
+    const y = (1-((j*.371+time*.025)%1))*h;
+    const twinkle = (.5+.5*Math.sin(time*2.3+j*5.7))**2;
+    ctx.globalAlpha = twinkle * Math.sin(y/h*Math.PI);
+    ctx.fillStyle = j%3 ? "#fffefa" : "#fff6bf";
+    const r = (2 + j%6) * h/680;
+    drawStarPath(ctx,x,y,4,r,r*.28);
     ctx.fill();
   }
+  ctx.restore();
 }
 
 export function renderBackAccessories(ctx, anchor, equipped, time) {
@@ -414,7 +251,7 @@ export function renderFrontAccessories(ctx, anchor, equipped, time, confetti = [
       ctx.save();
       ctx.translate(headTop.x, headTop.y);
       ctx.rotate(headAngleRad);
-      const s = Math.max(headWidth * 0.0085, 0.65);
+      const s = headWidth * 0.0085;
       ctx.scale(s, s);
 
       if (headId === "crown") {
@@ -602,6 +439,7 @@ export function renderFrontAccessories(ctx, anchor, equipped, time, confetti = [
       const py = feetCenter.y - modelHeight * 0.44 + Math.sin(time * 2.6) * 8;
       ctx.save();
       ctx.translate(px, py);
+      ctx.scale(modelHeight/620,modelHeight/620);
 
       if (propId === "magic_wand") {
         ctx.rotate(-0.25 + Math.sin(time * 2.6) * 0.08);

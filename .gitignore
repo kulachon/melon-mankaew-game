@@ -8,3 +8,4 @@ assets/kuromi/parts/_*
 .DS_Store
 Thumbs.db
 node_modules/
+!assets/parts/_body_full_unsplit_backup.png

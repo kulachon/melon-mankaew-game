@@ -1,3 +1,4 @@
+import { loadRig } from "./resources.js";
 import { RigEngine } from "./rig-engine.js";
 
 const SLIDER_SCHEMA = [
@@ -59,13 +60,14 @@ const CHARACTERS = {
 };
 
 async function main() {
-  const res = await fetch(CHARACTERS.kuromi);
-  const config = await res.json();
+  const config = await loadRig(CHARACTERS.kuromi);
 
   const glCanvas = document.getElementById("gl-canvas");
   const overlayCanvas = document.getElementById("overlay-canvas");
   const engine = new RigEngine(glCanvas, overlayCanvas, config);
   await engine.loadAssets();
+  engine.fitHeight = .855;
+  engine.stageShift = -.036;
 
   document.getElementById("loading-overlay").classList.add("hidden");
 
@@ -155,18 +157,19 @@ async function main() {
     btn.addEventListener("click", async () => {
       const charKey = btn.dataset.char;
       if (!CHARACTERS[charKey] || btn.classList.contains("active")) return;
+      document.querySelectorAll(".char-btn").forEach(b=>b.disabled=true);
       document.querySelectorAll(".char-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       loadingOverlay.classList.remove("hidden");
       try {
-        const r = await fetch(CHARACTERS[charKey]);
-        const nextCfg = await r.json();
+        const nextCfg = await loadRig(CHARACTERS[charKey]);
         await engine.switchConfig(nextCfg);
         renderLayersList();
         engine.panX = 0;
         engine.panY = 0;
         setZoom(1.0);
       } finally {
+        document.querySelectorAll(".char-btn").forEach(b=>b.disabled=false);
         loadingOverlay.classList.add("hidden");
       }
     });
@@ -177,6 +180,7 @@ async function main() {
   let autoBlink = true;
   let activeMotion = null;
   let motionTime = 0;
+  const joints = {};
   let pointerX = 0;
   let pointerY = 0;
 
@@ -255,6 +259,7 @@ async function main() {
         btn.classList.remove("active");
         resetPoseTargets();
       } else {
+        resetPoseTargets();
         activeMotion = m;
         motionTime = 0;
         document.querySelectorAll(".motion-btn").forEach((b) => b.classList.remove("active"));
@@ -314,11 +319,12 @@ async function main() {
     setZoom(1.0);
   });
   document.getElementById("btn-zoom-face").addEventListener("click", () => {
+    const prevZoom = engine.zoom;
     setZoom(2.15);
     engine.panX = 0;
     const [, fy0, , fy1] = engine.config.headBBox || [0.39, 0.10, 0.61, 0.26];
     const headCy = (fy0 + fy1) * 0.5;
-    engine.panY = viewport.clientHeight * 0.94 * engine.zoom * (0.5 - headCy);
+    engine.panY = engine.lastView.baseH * 2.15 / prevZoom / engine.lastView.dpr * (0.5 - headCy);
   });
 
   document.querySelectorAll(".bg-btn").forEach((btn) => {
@@ -370,8 +376,8 @@ async function main() {
     let bowBend = 0;
     let armBendL = targetParams.armBend;
     let armBendR = targetParams.armBend;
-    let legAngleL = targetParams.walkStride * 11;
-    let legAngleR = -targetParams.walkStride * 11;
+    let legAngleL = Math.max(0,targetParams.walkStride) * 11;
+    let legAngleR = Math.min(0,targetParams.walkStride) * 11;
     let legLiftL = Math.max(0, targetParams.walkStride) * 0.012;
     let legLiftR = Math.max(0, -targetParams.walkStride) * 0.012;
 
@@ -382,9 +388,9 @@ async function main() {
         targetParams.headZ = 10 * s;
         targetParams.headY = -4 + s * 4;
         targetParams.bodyX = 4 * s;
-        targetParams.armAngleL = 10 + Math.sin(motionTime * 4.5) * 8;
-        targetParams.armAngleR = 14 + Math.sin(motionTime * 4.5 + 0.6) * 10;
-        armBendR = Math.sin(motionTime * 4.5) * 0.35;
+        targetParams.armAngleL = 4 + Math.sin(motionTime * 4.5) * 4;
+        targetParams.armAngleR = (engine.melon ? 32 : 41) + Math.sin(motionTime * 4.5 + 0.6) * 5;
+        armBendR = (engine.melon ? 1.32 : 1.46) + Math.sin(motionTime * 8.5) * .4;
         targetParams.mouthOpen = 0.25;
         targetParams.mouthForm = 0.92;
         targetParams.blush = 0.45;
@@ -395,8 +401,8 @@ async function main() {
         jumpSquash = s < 0 ? -s * 0.5 : -hop * 0.32;
         targetParams.armAngleL = 10 + hop * 20;
         targetParams.armAngleR = 10 + hop * 20;
-        armBendL = hop * 0.25;
-        armBendR = hop * 0.25;
+        armBendL = hop * .62;
+        armBendR = hop * .62;
         targetParams.headY = -hop * 10;
         targetParams.headZ = Math.sin(motionTime * 2.9) * 7;
         targetParams.eyeOpenL = 0;
@@ -408,13 +414,13 @@ async function main() {
         const s = Math.sin(motionTime * 3.8);
         const c = Math.cos(motionTime * 3.8);
         targetParams.bodyX = s * 10;
-        jumpOffset = Math.abs(s) * 0.014;
+        jumpSquash = Math.abs(c)*.23;
         targetParams.armAngleL = 12 + s * 14;
         targetParams.armAngleR = 12 - s * 14;
         armBendL = c * 0.3;
         armBendR = -c * 0.3;
-        legAngleL = s * 8;
-        legAngleR = -s * 8;
+        legAngleL = Math.max(0,s)*10;
+        legAngleR = Math.min(0,s)*10;
         legLiftL = Math.max(0, s) * 0.015;
         legLiftR = Math.max(0, -s) * 0.015;
         targetParams.headZ = -s * 11;
@@ -424,14 +430,14 @@ async function main() {
         targetParams.blush = 0.5;
       } else if (activeMotion === "walk") {
         const s = Math.sin(motionTime * 5.2);
-        legAngleL = s * 11;
-        legAngleR = -s * 11;
+        legAngleL = Math.max(0,s)*11;
+        legAngleR = Math.min(0,s)*11;
         legLiftL = Math.max(0, s) * 0.016;
         legLiftR = Math.max(0, -s) * 0.016;
         targetParams.armAngleL = 8 - s * 15;
         targetParams.armAngleR = 8 + s * 15;
         targetParams.bodyX = s * 3;
-        jumpOffset = Math.abs(s) * 0.012;
+        jumpSquash = .2*Math.abs(s);
         targetParams.headY = Math.abs(s) * -4;
       } else if (activeMotion === "bow") {
         const p = 0.5 + 0.5 * Math.sin(motionTime * 2.4 - Math.PI * 0.5);
@@ -523,6 +529,10 @@ async function main() {
       legLiftR,
     };
 
+    for (const key of ["armBendL","armBendR","legAngleL","legAngleR","legLiftL","legLiftR","jumpOffset","jumpSquash","bowBend"]) {
+      const prev = joints[key] || 0;
+      renderParams[key] = joints[key] = prev + (renderParams[key] - prev) * lerp;
+    }
     engine.stepPhysics(dt, renderParams);
     engine.render(renderParams);
 

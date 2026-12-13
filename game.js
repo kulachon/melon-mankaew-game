@@ -1,3 +1,5 @@
+import { setupBank, pointsForQuestion } from "./question-bank.js";
+import { imageURL, loadRig } from "./resources.js";
 import { RigEngine } from "./rig-engine.js";
 import { soundFX } from "./sound-fx.js";
 import {
@@ -150,7 +152,7 @@ export function generateQuestion(topic, level) {
     const cand = answer + pick(deltas);
     if (cand > 0 && !set.has(cand)) set.add(cand);
   }
-  while (set.size < 4) set.add(answer + set.size);
+  for (let delta = 1; set.size < 4; delta++) set.add(answer + delta);
 
   const choices = Array.from(set).sort(() => Math.random() - 0.5);
   return { prompt, answer, choices, isWord };
@@ -176,9 +178,41 @@ function loadSave() {
   }
 }
 
+const starIcon = '<svg class="star" aria-hidden="true"><use href="#star"/></svg>';
+
+async function drawPortrait(button) {
+  const cfg = await loadRig(CHARACTERS[button.dataset.char]);
+  const canvas = button.querySelector("canvas");
+  canvas.width = canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  const bp = cfg.basePath || "assets/parts";
+  const names = ["back_hair","face_base","eye_iris_l","eye_iris_r","eye_lashes_l","eye_lashes_r","mouth_smile","bangs_hair"];
+  if (!cfg.basePath) names.push("glasses");
+  const pics = await Promise.all(names.map(async n => {
+    const pic = new Image();
+    pic.src = imageURL(bp + "/" + n + ".png");
+    await pic.decode();
+    return pic;
+  }));
+  const lm = cfg.landmarks;
+  const iris = e => [e.cx-e.irisRx,e.cy-e.irisRy,e.cx+e.irisRx,e.cy+e.irisRy];
+  const rects = [null,null,iris(lm.eyeL),iris(lm.eyeR),lm.eyeL.lashRect,lm.eyeR.lashRect,lm.mouth.rect];
+  const size = cfg.basePath ? 269 : 274;
+  ctx.scale(96/size,96/size);
+  ctx.translate(-432+size/2,cfg.basePath?-73:-91);
+  pics.forEach((pic,i)=>{
+    const [l,t,r,b] = rects[i] || [0,0,1,1];
+    ctx.drawImage(pic,l*cfg.width,t*cfg.height,(r-l)*cfg.width,(b-t)*cfg.height);
+  });
+}
+
 async function main() {
   const save = loadSave();
-  const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  document.querySelectorAll(".char-pill").forEach(drawPortrait);
+  const persist = () => {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+    catch { document.querySelector(".star-pill").title = "เบราว์เซอร์ปิดการบันทึก ดาวจะอยู่จนกว่าจะปิดหน้านี้"; }
+  };
 
   const bgCanvas = document.getElementById("bg-canvas");
   const backAccCanvas = document.getElementById("back-acc-canvas");
@@ -189,10 +223,16 @@ async function main() {
   const frontCtx = frontAccCanvas.getContext("2d");
   const stageEl = document.getElementById("stage");
 
-  const initRes = await fetch(CHARACTERS[save.activeChar]);
-  const initCfg = await initRes.json();
+  const initCfg = await loadRig(CHARACTERS[save.activeChar]);
   const engine = new RigEngine(glCanvas, document.createElement("canvas"), initCfg);
   await engine.loadAssets();
+  const framed = () => {
+    const height = stageEl.clientHeight;
+    const mobile = getComputedStyle(stageEl.querySelector(".stage-tools")).flexDirection === "column";
+    const padding = mobile ? 0 : 60;
+    engine.fitHeight = Math.min(.93, (height-padding)/height * .95);
+    engine.stageShift = padding/height*.5;
+  };
 
   const findItem = (id) => WARDROBE_ITEMS.find((it) => it.id === id);
   const applyAppearance = async () => {
@@ -218,6 +258,10 @@ async function main() {
     const bp = engine.config.basePath || "assets/parts";
     const outfitUrl = outfitIt?.fileSuffix ? `${bp}/${outfitIt.fileSuffix}` : null;
     await engine.setBodyOutfit(outfitUrl);
+    const hat = engine.layers.find(l=>l.id==="hat_fascinator");
+    if (hat) hat.visible = eq.head === "head_none";
+    const specs = engine.layers.find(l=>l.id==="glasses");
+    if (specs) specs.visible = !eq.face.endsWith("_glasses");
   };
   await applyAppearance();
   document.getElementById("stage-loading").classList.add("hidden");
@@ -228,9 +272,12 @@ async function main() {
     eyeOpenL: 1, eyeOpenR: 1, eyeGazeX: 0, eyeGazeY: 0,
     mouthOpen: 0, mouthForm: 0.5, browHeight: 0, blush: 0.15,
     armAngleL: 0, armAngleR: 0,
+    armBendL:0, armBendR:0, legAngleL:0, legAngleR:0, legLiftL:0, legLiftR:0,
+    jumpOffset:0, jumpSquash:0, bowBend:0,
     physicsStrength: 1, windForce: 0, hairSway: 1,
   };
   const targetParams = { ...params };
+  let expression = EXPRESSIONS.normal;
   let activeMotion = null;
   let motionTimer = 0;
   let motionElapsed = 0;
@@ -245,6 +292,8 @@ async function main() {
   };
 
   const triggerMotion = (name, duration = 2.0) => {
+    document.querySelectorAll("[data-pose]").forEach(b=>b.classList.toggle("active",b.dataset.pose===name));
+    Object.assign(targetParams, expression);
     activeMotion = name;
     motionElapsed = 0;
     motionTimer = duration;
@@ -273,6 +322,9 @@ async function main() {
   const starCountEl = document.getElementById("star-count");
   const updateStarsUI = () => {
     starCountEl.textContent = save.stars;
+    if (starCountEl.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      starCountEl.animate([{transform:"scale(1)"},{transform:"scale(1.22) rotate(-5deg)"},{transform:"scale(1)"}],{duration:390});
+    }
   };
   updateStarsUI();
 
@@ -285,11 +337,15 @@ async function main() {
   const switchMode = (mode) => {
     soundFX.playPop();
     const isQuiz = mode === "quiz";
+    tabQuiz.setAttribute("aria-pressed", String(isQuiz));
+    tabWardrobe.setAttribute("aria-pressed", String(!isQuiz));
+    if (isQuiz && faceZoomed) applyFaceZoom(false);
     tabQuiz.classList.toggle("active", isQuiz);
     tabWardrobe.classList.toggle("active", !isQuiz);
     panelQuiz.classList.toggle("hidden", !isQuiz);
     panelWardrobe.classList.toggle("hidden", isQuiz);
     if (!isQuiz) renderWardrobe();
+    if (!isQuiz && activeCat === "makeup" && !faceZoomed) applyFaceZoom(true);
   };
   tabQuiz.addEventListener("click", () => switchMode("quiz"));
   tabWardrobe.addEventListener("click", () => switchMode("wardrobe"));
@@ -301,13 +357,14 @@ async function main() {
       const ck = btn.dataset.char;
       if (ck === save.activeChar) return;
       soundFX.playPop();
+      document.querySelectorAll(".char-pill").forEach(b=>b.disabled=true);
       save.activeChar = ck;
       persist();
       document.querySelectorAll(".char-pill").forEach((b) => b.classList.toggle("active", b.dataset.char === ck));
       document.getElementById("stage-loading").classList.remove("hidden");
-      const r = await fetch(CHARACTERS[ck]);
-      await engine.switchConfig(await r.json());
+      await engine.switchConfig(await loadRig(CHARACTERS[ck]));
       await applyAppearance();
+      document.querySelectorAll(".char-pill").forEach(b=>b.disabled=false);
       if (faceZoomed) applyFaceZoom(true);
       document.getElementById("stage-loading").classList.add("hidden");
       triggerMotion("wave", 1.8);
@@ -320,7 +377,8 @@ async function main() {
   const btnSound = document.getElementById("btn-sound");
   btnSound.addEventListener("click", () => {
     soundFX.muted = !soundFX.muted;
-    btnSound.textContent = soundFX.muted ? "🔇" : "🔊";
+    btnSound.querySelector("use").setAttribute("href",soundFX.muted ? "#mute" : "#speaker");
+    btnSound.setAttribute("aria-pressed",String(soundFX.muted));
   });
 
   // Stage Pose Buttons, Face Zoom & Photo
@@ -328,20 +386,22 @@ async function main() {
   const btnZoomFace = document.getElementById("btn-zoom-face");
   const applyFaceZoom = (on) => {
     faceZoomed = on;
+    stageEl.classList.toggle("closeup", on);
+    btnZoomFace.title = on ? "เต็มตัว" : "ซูมหน้า";
+    btnZoomFace.querySelector("use").setAttribute("href",on ? "#wide" : "#lens");
     if (on) {
-      engine.zoom = 2.05;
+      engine.zoom = 2.52;
       engine.panX = 0;
-      const [, fy0, , fy1] = engine.config.headBBox || [0.39, 0.10, 0.61, 0.26];
-      const headCy = (fy0 + fy1) * 0.5;
-      engine.panY = stageEl.clientHeight * 0.94 * engine.zoom * (0.48 - headCy);
-      btnZoomFace.textContent = "🧍 เต็มตัว";
+      engine.focusFace = true;
     } else {
+      engine.focusFace = false;
       engine.zoom = 1.0;
       engine.panX = 0;
       engine.panY = 0;
-      btnZoomFace.textContent = "🔍 ซูมหน้า";
     }
   };
+  framed();
+  new ResizeObserver(framed).observe(stageEl);
   btnZoomFace.addEventListener("click", () => {
     soundFX.playPop();
     applyFaceZoom(!faceZoomed);
@@ -384,6 +444,22 @@ async function main() {
   let streak = 0;
   let currentQ = null;
   let roundLocked = false;
+  let advanceTimer;
+  let nextCustom = null;
+  const bankDialog = setupBank((name, draw) => {
+    nextCustom = draw;
+    document.getElementById("quiz-name").textContent = name;
+    document.querySelector(".level-select").hidden = true;
+    document.getElementById("bank-open").classList.add("playing");
+    document.querySelectorAll("#topic-pills button").forEach(b => b.classList.remove("active"));
+    say("เลือก บวก ลบ คูณ หาร หรือ รวม เพื่อกลับไปเล่นคณิต");
+    restartQuiz();
+  });
+  function restartQuiz() {
+    clearTimeout(advanceTimer);
+    streak = roundIdx = roundCorrect = 0;
+    loadNextQuestion();
+  }
 
   const roundStarsEl = document.getElementById("round-stars");
   const comboBadgeEl = document.getElementById("combo-badge");
@@ -400,14 +476,15 @@ async function main() {
 
   const renderRoundStars = () => {
     roundStarsEl.innerHTML = "";
+    roundStarsEl.style.setProperty("--progress",Math.min(100,roundIdx*25)+"%");
     for (let i = 0; i < 5; i++) {
       const s = document.createElement("span");
       s.className = "round-star" + (i < roundIdx ? " done" : i === roundIdx ? " current" : "");
-      s.textContent = "⭐";
+      s.innerHTML = starIcon;
       roundStarsEl.appendChild(s);
     }
     if (streak >= 2) {
-      comboBadgeEl.textContent = `🔥 คอมโบ x${streak}!`;
+      comboBadgeEl.textContent = `🔥 ถูกติดกัน ${streak} ข้อ`;
       comboBadgeEl.classList.remove("hidden");
     } else {
       comboBadgeEl.classList.add("hidden");
@@ -420,12 +497,19 @@ async function main() {
     choicesGridEl.classList.remove("hidden");
     victoryBoxEl.classList.add("hidden");
 
-    currentQ = generateQuestion(topic, level);
-    const reward = level === 1 ? 10 : level === 2 ? 15 : 20;
+    currentQ = nextCustom ? nextCustom() : generateQuestion(topic, level);
+    const questionLevel = currentQ.level ?? level;
+    questionBoxEl.classList.toggle("custom-question",!!nextCustom);
+    choicesGridEl.classList.toggle("custom-choices",!!nextCustom);
     qNumberEl.textContent = `ข้อที่ ${roundIdx + 1} / 5`;
-    qRewardEl.textContent = `+${reward} ⭐`;
+    qRewardEl.innerHTML = `+${pointsForQuestion(questionLevel,streak)} ${starIcon}`;
     qPromptEl.textContent = currentQ.prompt;
+    if (!currentQ.custom && !currentQ.isWord) {
+      const [a,op,b] = currentQ.prompt.split(" ");
+      qPromptEl.innerHTML = a+" <em>"+op+"</em> "+b+" = <em>?</em>";
+    }
     qPromptEl.classList.toggle("word-problem", currentQ.isWord);
+    qPromptEl.scrollTop = 0;
     qFeedbackEl.textContent = "";
     qFeedbackEl.className = "q-feedback";
     renderRoundStars();
@@ -435,13 +519,24 @@ async function main() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "choice-btn";
-      btn.textContent = val;
-      btn.addEventListener("click", () => handleAnswer(val, btn, reward));
+      btn.dataset.key = choicesGridEl.children.length + 1;
+      if (currentQ.custom) {
+        const label = document.createElement("span");
+        label.textContent = val;
+        if (val.length > 18) label.className = "long-choice";
+        btn.append(label);
+      } else btn.textContent = val;
+      btn.addEventListener("click", () => handleAnswer(val, btn, questionLevel));
       choicesGridEl.appendChild(btn);
     }
   };
 
+  window.addEventListener("keydown", e => {
+    if (bankDialog.open || !/^[1-4]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.tagName==="SELECT" || panelQuiz.classList.contains("hidden")) return;
+    choicesGridEl.children[Number(e.key)-1]?.click();
+  });
   const showVictory = () => {
+    renderRoundStars();
     soundFX.playVictory();
     spawnConfetti();
     triggerMotion("cheer", 3.2);
@@ -459,14 +554,14 @@ async function main() {
     say("เย้!! ผ่านด่านเก่งมากๆ เลยค่า 🎁🎉");
   };
 
-  const handleAnswer = (val, btn, reward) => {
+  const handleAnswer = (val, btn, questionLevel) => {
     if (roundLocked) return;
     if (val === currentQ.answer) {
       roundLocked = true;
       btn.classList.add("correct");
+      const totalGain = pointsForQuestion(questionLevel,streak);
       streak++;
       roundCorrect++;
-      const totalGain = reward + (streak >= 3 ? 5 : 0);
       save.stars += totalGain;
       persist();
       updateStarsUI();
@@ -475,9 +570,14 @@ async function main() {
       qFeedbackEl.className = "q-feedback good";
       say(pick(PRAISE_LINES));
       triggerMotion(streak >= 3 ? "cheer" : "jump", 1.5);
+      const star = roundStarsEl.children[roundIdx];
+      if (star) {
+        star.className = "round-star done";
+        star.animate?.([{transform:"scale(1)"},{transform:"scale(1.5) rotate(18deg)"},{transform:"scale(1)"}],450);
+      }
       if (streak >= 3) spawnConfetti();
 
-      setTimeout(() => {
+      advanceTimer = setTimeout(() => {
         roundIdx++;
         if (roundIdx >= 5) {
           showVictory();
@@ -490,16 +590,19 @@ async function main() {
       btn.disabled = true;
       streak = 0;
       renderRoundStars();
+      qRewardEl.innerHTML = `+${pointsForQuestion(questionLevel,0)} ${starIcon}`;
       soundFX.playWrong();
       qFeedbackEl.textContent = "ยังไม่ใช่จ้า ลองเลือกใหม่อีกทีนะ!";
       qFeedbackEl.className = "q-feedback retry";
       say(pick(ENCOURAGE_LINES));
       Object.assign(targetParams, EXPRESSIONS.pout);
-      setTimeout(() => Object.assign(targetParams, EXPRESSIONS.normal), 1000);
+      setTimeout(() => { if (!activeMotion) Object.assign(targetParams, expression); }, 1000);
     }
   };
 
   btnOpenGift.addEventListener("click", async () => {
+    if (btnOpenGift.disabled) return;
+    btnOpenGift.disabled = true;
     soundFX.playGift();
     spawnConfetti();
     btnOpenGift.classList.add("hidden");
@@ -524,31 +627,26 @@ async function main() {
   document.getElementById("btn-go-wardrobe").addEventListener("click", () => switchMode("wardrobe"));
   document.getElementById("btn-next-round").addEventListener("click", () => {
     soundFX.playPop();
-    roundIdx = 0;
-    roundCorrect = 0;
-    loadNextQuestion();
+    restartQuiz();
   });
 
   document.querySelectorAll("#topic-pills .filter-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       soundFX.playPop();
+      nextCustom = null;
+      document.getElementById("quiz-name").textContent = "ภารกิจเก็บดาว";
+      document.querySelector(".level-select").hidden = false;
+      document.getElementById("bank-open").classList.remove("playing");
       topic = btn.dataset.topic;
       document.querySelectorAll("#topic-pills .filter-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      roundIdx = 0;
-      roundCorrect = 0;
-      loadNextQuestion();
+      restartQuiz();
     });
   });
 
-  document.querySelectorAll("#level-pills .filter-pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      soundFX.playPop();
-      level = parseInt(btn.dataset.level, 10);
-      document.querySelectorAll("#level-pills .filter-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      roundIdx = 0;
-      roundCorrect = 0;
-      loadNextQuestion();
-    });
+  document.getElementById("level-pills").addEventListener("change", e => {
+    soundFX.playPop();
+    level = Number(e.target.value);
+    restartQuiz();
   });
 
   // WARDROBE LOGIC
@@ -566,8 +664,9 @@ async function main() {
       b.addEventListener("click", () => {
         soundFX.playPop();
         activeCat = cat.id;
+        wardrobeGridEl.scrollTop = 0;
         if (cat.id === "makeup" && !faceZoomed) applyFaceZoom(true);
-        else if (cat.id === "outfit" && faceZoomed) applyFaceZoom(false);
+        else if (faceZoomed && !["hair","head","face"].includes(cat.id)) applyFaceZoom(false);
         renderWardrobe();
       });
       categoryTabsEl.appendChild(b);
@@ -579,7 +678,7 @@ async function main() {
     const sections =
       activeCat === "outfit"
         ? [
-            { title: "👗 เปลี่ยนชุดแฟชั่น (ชุดจริง)", slot: "outfit" },
+            { title: "ชุดแฟชั่น", slot: "outfit" },
             { title: "🎨 ย้อมโทนสีชุด", slot: "outfitColor" },
           ]
         : activeCat === "makeup"
@@ -614,7 +713,20 @@ async function main() {
 
         const swatchHtml = item.swatch ? `<span class="swatch-dot" style="background:${item.swatch}"></span>` : "";
         card.innerHTML = `<span class="item-icon">${item.icon}</span><span class="item-name">${swatchHtml}${item.name}</span>${badgeHtml}`;
+        if (item.slot === "outfit") {
+          const bp = engine.config.basePath || "assets/parts";
+          card.querySelector(".item-icon").innerHTML = '<img alt="" class="outfit-thumb" src="'+imageURL(bp+'/'+(item.fileSuffix || "body_base.png"))+'">';
+        } else if (item.slot === "bg") {
+          const i = items.indexOf(item);
+          const thumb = card.querySelector(".item-icon");
+          thumb.className = "scene-thumb";
+          thumb.textContent = "";
+          thumb.style.backgroundImage = "url(" + imageURL("assets/scenes.png") + ")";
+          thumb.style.backgroundPosition = (i%3)*50+"% "+(i<3 ? 13 : 87)+"%";
+        }
         card.addEventListener("click", async () => {
+          if (curEquipped !== save.equipped[save.activeChar] || isEquipped) return;
+          if (!isUnlocked && (save.unlocked.includes(item.id) || save.stars < item.price && canAfford)) return;
           if (isUnlocked) {
             soundFX.playEquip();
             curEquipped[item.slot] = item.id;
@@ -650,7 +762,8 @@ async function main() {
       soundFX.playPop();
       document.querySelectorAll(".expr-pill").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      Object.assign(targetParams, EXPRESSIONS[btn.dataset.expr] || EXPRESSIONS.normal);
+      expression = EXPRESSIONS[btn.dataset.expr] || EXPRESSIONS.normal;
+      Object.assign(targetParams, expression);
     });
   });
 
@@ -667,18 +780,18 @@ async function main() {
   window.addEventListener("pointermove", (e) => {
     const r = stageEl.getBoundingClientRect();
     const eyeCenterX = r.left + r.width * 0.5;
-    const eyeCenterY = r.top + r.height * 0.26;
+    const eyeCenterY = r.top + r.height * (faceZoomed ? .52 : .29);
     pointerX = Math.max(-1, Math.min(1, (e.clientX - eyeCenterX) / (r.width * 0.7)));
     pointerY = Math.max(-1, Math.min(1, (e.clientY - eyeCenterY) / (r.height * 0.55)));
   });
 
   function frame(now) {
-    const dt = Math.min((now - lastTs) / 1000, 0.05);
+    const dt = Math.min((now - lastTs) / 1000, 0.08);
     lastTs = now;
     const t = now / 1000;
 
     // Resize overlay canvases to match stage
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(2,window.devicePixelRatio || 1);
     const cw = Math.floor(stageEl.clientWidth * dpr);
     const ch = Math.floor(stageEl.clientHeight * dpr);
     for (const c of [bgCanvas, backAccCanvas, frontAccCanvas]) {
@@ -711,14 +824,14 @@ async function main() {
       motionElapsed += dt;
       motionTimer -= dt;
       if (activeMotion === "wave") {
-        // Warm, natural greeting: gentle head tilt + slight arm sway inside sleeves + cheerful smile
+        // Relax the opposite arm while waving from the elbow.
         const s = Math.sin(motionElapsed * 3.2);
         targetParams.headZ = 10 * s;
         targetParams.headY = -4 + Math.sin(motionElapsed * 3.2) * 4;
         targetParams.bodyX = 4 * s;
-        targetParams.armAngleL = 10 + Math.sin(motionElapsed * 4.5) * 8;
-        targetParams.armAngleR = 14 + Math.sin(motionElapsed * 4.5 + 0.6) * 10;
-        armBendR = Math.sin(motionElapsed * 4.5) * 0.35;
+        targetParams.armAngleL = 4 + Math.sin(motionElapsed * 4.5) * 4;
+        targetParams.armAngleR = (engine.melon ? 32 : 41) + Math.sin(motionElapsed * 4.5 + 0.6) * 5;
+        armBendR = (engine.melon ? 1.32 : 1.46) + Math.sin(motionElapsed * 8.5) * 0.40;
         targetParams.mouthOpen = 0.25;
         targetParams.mouthForm = 0.92;
         targetParams.blush = 0.45;
@@ -730,8 +843,8 @@ async function main() {
         jumpSquash = s < 0 ? -s * 0.5 : -hop * 0.32;
         targetParams.armAngleL = 10 + hop * 20;
         targetParams.armAngleR = 10 + hop * 20;
-        armBendL = hop * 0.25;
-        armBendR = hop * 0.25;
+        armBendL = hop * 0.62;
+        armBendR = hop * 0.62;
         targetParams.headY = -hop * 10;
         targetParams.headZ = Math.sin(motionElapsed * 2.9) * 7;
         targetParams.eyeOpenL = 0;
@@ -744,13 +857,13 @@ async function main() {
         const s = Math.sin(motionElapsed * 3.8);
         const c = Math.cos(motionElapsed * 3.8);
         targetParams.bodyX = s * 10;
-        jumpOffset = Math.abs(s) * 0.014;
+        jumpSquash = Math.abs(c) * .23;
         targetParams.armAngleL = 12 + s * 14;
         targetParams.armAngleR = 12 - s * 14;
         armBendL = c * 0.3;
         armBendR = -c * 0.3;
-        legAngleL = s * 8;
-        legAngleR = -s * 8;
+        legAngleL = Math.max(0,s) * 10;
+        legAngleR = Math.min(0,s) * 10;
         legLiftL = Math.max(0, s) * 0.015;
         legLiftR = Math.max(0, -s) * 0.015;
         targetParams.headZ = -s * 11;
@@ -777,7 +890,8 @@ async function main() {
 
       if (motionTimer <= 0) {
         activeMotion = null;
-        Object.assign(targetParams, EXPRESSIONS.normal, { armAngleL: 0, armAngleR: 0 });
+        document.querySelectorAll("[data-pose]").forEach(b=>b.classList.remove("active"));
+        Object.assign(targetParams, expression, { armAngleL: 0, armAngleR: 0 });
       }
     }
 
@@ -795,7 +909,8 @@ async function main() {
       }
     }
 
-    const lerp = 1 - Math.exp(-12 * dt);
+    Object.assign(targetParams,{jumpOffset,jumpSquash,bowBend,armBendL,armBendR,legAngleL,legAngleR,legLiftL,legLiftR});
+    const lerp = 1 - Math.exp(-15 * dt);
     for (const k of Object.keys(params)) {
       params[k] += (targetParams[k] - params[k]) * lerp;
     }
@@ -804,17 +919,14 @@ async function main() {
       ...params,
       eyeOpenL: params.eyeOpenL * blinkMult,
       eyeOpenR: params.eyeOpenR * blinkMult,
-      jumpOffset,
-      jumpSquash,
-      bowBend,
-      armBendL,
-      armBendR,
-      legAngleL,
-      legAngleR,
-      legLiftL,
-      legLiftR,
     };
 
+    const head = save.equipped[save.activeChar].head;
+    const needsRoom = head === "bunny_ears" || head === "witch_hat";
+    if (!faceZoomed) {
+      engine.zoom += ((needsRoom ? .88 : 1) - engine.zoom) * lerp;
+      engine.panY = (1-engine.zoom)*stageEl.clientHeight*.4;
+    } else engine.panY = 0;
     engine.stepPhysics(dt, renderParams);
     engine.render(renderParams);
 
